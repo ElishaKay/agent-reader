@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="{{CSP}}" />
+    <title>{{TITLE}}</title>
+    <style>{{STYLES}}</style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  </head>
+  <body>
+    <aside id="sidebar">
+      {{TOC}}
+    </aside>
+    <main id="content-wrapper">
+      <div class="doc-inner">
+        <div class="doc-toolbar">
+          <button id="btn-toc" type="button" data-toc-global-toggle aria-controls="sidebar" aria-expanded="true">隐藏目录</button>
+          <button id="btn-word" type="button">下载 Word</button>
+          <button id="btn-pdf" type="button" data-action="print">下载 PDF</button>
+          <button id="btn-ppt" type="button">演示模式</button>
+        </div>
+        <div class="markdown-body">{{CONTENT}}</div>
+      </div>
+    </main>
+    <script nonce="{{NONCE}}">{{SCRIPT}}</script>
+  </body>
+</html>

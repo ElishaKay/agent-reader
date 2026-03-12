@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="{{CSP}}" />
+    <title>{{TITLE}}</title>
+    <style>{{STYLES}}</style>
+  </head>
+  <body>
+    <div class="shell">
+      <div id="slide-toc-drawer" class="slide-toc-drawer" aria-label="目录">
+        <h2 class="slide-toc-title">目录</h2>
+        <div class="slide-toc-list">
+          {{TOC_ITEMS}}
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button id="toc-toggle-btn" type="button">目录</button>
+        <button id="fullscreen-btn" type="button">全屏</button>
+      </div>
+
+      <div class="swiper main-swiper">
+        <div class="swiper-wrapper">
+          {{SLIDES}}
+        </div>
+        <div class="swiper-button-prev"></div>
+        <div class="swiper-button-next"></div>
+      </div>
+
+      <div class="swiper thumb-swiper">
+        <div class="swiper-wrapper">
+          {{THUMBS}}
+        </div>
+      </div>
+    </div>
+
+    <script nonce="{{NONCE}}">{{SCRIPT}}</script>
+  </body>
+</html>

@@ -1,0 +1,256 @@
+:root {
+  color-scheme: dark;
+  --bg: #0a1323;
+  --text: #dbe5f3;
+  --text-muted: #afbdd3;
+  --card: #0f1d33;
+  --border: #263852;
+  --heading: #f5f8ff;
+  --link: #88c7ff;
+  --link-hover: #b6dcff;
+  --code-bg: #1c2f4c;
+  --code-text: #dbe7ff;
+  --blockquote-bg: rgba(33, 50, 76, 0.68);
+  --blockquote-border: #5f84bd;
+  --table-head: #1d2d46;
+  --table-stripe: rgba(255, 255, 255, 0.02);
+  --toc-card-bg: rgba(14, 27, 46, 0.92);
+  --toc-border: #2a3f5f;
+  --toc-shadow: 0 26px 50px -34px rgba(1, 6, 16, 0.88);
+  --toc-hover-bg: rgba(136, 199, 255, 0.13);
+  --toc-active-bg: rgba(136, 199, 255, 0.2);
+  --toc-active-border: #7ec2ff;
+  --toc-active-text: #cde8ff;
+  --toc-header-text: #f2f7ff;
+  --toc-muted: rgba(210, 226, 248, 0.72);
+  --toc-toggle-bg: rgba(11, 22, 38, 0.84);
+  --toc-toggle-hover-bg: rgba(16, 33, 56, 0.95);
+  --toc-toggle-border: #324966;
+  --toc-toggle-text: #d6e5fa;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(circle at 0% 0%, rgba(13, 110, 189, 0.22), transparent 34%),
+    radial-gradient(circle at 88% 2%, rgba(14, 165, 233, 0.12), transparent 36%),
+    linear-gradient(180deg, #081221 0%, #0a1528 46%, #0b182c 100%);
+  color: var(--text);
+  font-family: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  font-size: 18px;
+  line-height: 1.82;
+  text-rendering: optimizeLegibility;
+}
+
+.page {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 32px 24px 72px;
+  box-sizing: border-box;
+}
+
+.doc-panel {
+  min-width: 0;
+}
+
+.markdown-body {
+  background: linear-gradient(180deg, #12233d 0%, #0f1d33 100%);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 46px 56px 52px;
+  box-sizing: border-box;
+  color: var(--text);
+  box-shadow: 0 30px 62px -50px rgba(1, 6, 16, 0.9);
+  overflow-wrap: anywhere;
+}
+
+.markdown-body > :first-child {
+  margin-top: 0 !important;
+}
+
+.markdown-body > :last-child {
+  margin-bottom: 0 !important;
+}
+
+.markdown-body :is(h1, h2, h3, h4, h5, h6) {
+  font-family: "Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--heading);
+  letter-spacing: 0.01em;
+  line-height: 1.32;
+  margin-top: 1.7em;
+  margin-bottom: 0.62em;
+}
+
+.markdown-body h1 {
+  font-size: clamp(2rem, 1.35rem + 1.7vw, 2.5rem);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.34em;
+  margin-top: 0.2em;
+}
+
+.markdown-body h2 {
+  font-size: clamp(1.45rem, 1.2rem + 0.9vw, 1.9rem);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 86%, transparent);
+  padding-bottom: 0.24em;
+}
+
+.markdown-body h3 {
+  font-size: clamp(1.2rem, 1.1rem + 0.45vw, 1.46rem);
+}
+
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  font-size: 1.05rem;
+}
+
+.markdown-body p,
+.markdown-body li,
+.markdown-body td,
+.markdown-body th,
+.markdown-body dd,
+.markdown-body dt {
+  color: var(--text);
+  font-size: 1.02rem;
+}
+
+.markdown-body p {
+  margin: 0.74em 0;
+}
+
+.markdown-body a {
+  color: var(--link);
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.18em;
+}
+
+.markdown-body a:hover {
+  color: var(--link-hover);
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  margin: 0.75em 0 1em;
+  padding-left: 1.5em;
+}
+
+.markdown-body li {
+  margin: 0.35em 0;
+}
+
+.markdown-body blockquote {
+  margin: 1.1em 0;
+  border-left: 4px solid var(--blockquote-border);
+  background: var(--blockquote-bg);
+  color: var(--text-muted);
+  padding: 0.85em 1em;
+  border-radius: 0 10px 10px 0;
+}
+
+.markdown-body code {
+  background: var(--code-bg);
+  color: var(--code-text);
+  border-radius: 6px;
+  padding: 0.14em 0.4em;
+  font-size: 0.9em;
+}
+
+.markdown-body pre {
+  margin: 1.05em 0;
+  border-radius: 14px;
+  padding: 16px 18px;
+  overflow: auto;
+  border: 1px solid #31496d;
+  background: #081324;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.markdown-body pre code {
+  background: transparent;
+  color: #dbe7ff;
+  padding: 0;
+  border-radius: 0;
+}
+
+.markdown-body table {
+  width: 100%;
+  margin: 1.15em 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.markdown-body table th,
+.markdown-body table td {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  padding: 0.7em 0.78em;
+}
+
+.markdown-body table th:last-child,
+.markdown-body table td:last-child {
+  border-right: 0;
+}
+
+.markdown-body table tr:last-child td {
+  border-bottom: 0;
+}
+
+.markdown-body table th {
+  background: var(--table-head);
+  color: var(--heading);
+  font-family: "Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 0.95rem;
+}
+
+.markdown-body table tr:nth-child(2n) td {
+  background: var(--table-stripe);
+}
+
+.markdown-body hr {
+  height: 1px;
+  border: 0;
+  background: color-mix(in srgb, var(--border) 82%, transparent);
+  margin: 1.8em 0;
+}
+
+.markdown-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.1em auto;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--border) 92%, transparent);
+  box-shadow: 0 12px 24px -22px rgba(0, 0, 0, 0.85);
+}
+
+@media (max-width: 1120px) {
+  .page {
+    padding: 74px 14px 38px;
+  }
+
+  .markdown-body {
+    padding: 34px 24px 38px;
+    border-radius: 18px;
+  }
+}
+
+@media (max-width: 720px) {
+  body {
+    font-size: 16px;
+    line-height: 1.75;
+  }
+
+  .markdown-body {
+    padding: 28px 18px 30px;
+  }
+}

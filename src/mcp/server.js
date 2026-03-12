@@ -1,0 +1,381 @@
+import path from 'node:path';
+import { promises as fs } from 'node:fs';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import * as z from 'zod/v4';
+import { renderMarkdown } from '../core/renderer.js';
+import { exportDOCX, exportPDF } from '../core/exporter.js';
+import { createSlideshow } from '../core/slideshow.js';
+import { openTarget } from '../core/opener.js';
+import { createOutputDir } from '../utils/output.js';
+import {
+  getPreferencesPath,
+  loadPreferences,
+  normalizeOpenMode,
+  updatePreferences,
+} from '../utils/preferences.js';
+
+const MAX_CONTENT_BYTES = 50 * 1024 * 1024;
+
+function getBaseDirFromSourcePath(sourcePath) {
+  if (!sourcePath) {
+    return undefined;
+  }
+  return path.dirname(path.resolve(sourcePath));
+}
+
+function toTextResult(payload) {
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(payload, null, 2),
+      },
+    ],
+    structuredContent: payload,
+  };
+}
+
+function toErrorResult(error, code = 'internal_error') {
+  const payload = {
+    error: error instanceof Error ? error.message : String(error),
+    code,
+  };
+
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(payload),
+      },
+    ],
+    structuredContent: payload,
+    isError: true,
+  };
+}
+
+function byteLengthOfString(value) {
+  return Buffer.byteLength(value, 'utf8');
+}
+
+function maybeTooLargePayload(textOrBase64) {
+  return byteLengthOfString(textOrBase64) > MAX_CONTENT_BYTES;
+}
+
+async function saveHtmlResult(html, outputDir, name = 'output') {
+  const htmlPath = path.join(outputDir, `${name}.html`);
+  await fs.writeFile(htmlPath, html, 'utf8');
+  const size = (await fs.stat(htmlPath)).size;
+  return { htmlPath, size };
+}
+
+const server = new McpServer({
+  name: 'agent-reader',
+  version: '0.2.0',
+});
+
+server.registerTool(
+  'render_markdown',
+  {
+    description: 'Render markdown text into styled HTML',
+    inputSchema: {
+      content: z.string().describe('Markdown source content'),
+      source_path: z.string().optional().describe('Source markdown path for relative images'),
+      theme: z.string().optional().describe('Theme name'),
+      auto_open: z.boolean().optional().describe('Open output automatically (ignored in MCP)'),
+      return_content: z.boolean().optional().describe('Return inline HTML content directly'),
+    },
+  },
+  async ({ content, source_path, theme, return_content }) => {
+    try {
+      const baseDir = getBaseDirFromSourcePath(source_path);
+      const wantsContent = Boolean(return_content);
+
+      if (wantsContent) {
+        const rendered = await renderMarkdown(content, {
+          theme: theme || 'light',
+          baseDir,
+          inlineAll: true,
+          fetchRemote: true,
+        });
+
+        if (!maybeTooLargePayload(rendered.html)) {
+          return toTextResult({
+            content_data: rendered.html,
+            format: 'html',
+            size: byteLengthOfString(rendered.html),
+            warnings: rendered.warnings,
+          });
+        }
+
+        const outputDir = await createOutputDir('render-markdown');
+        const stored = await saveHtmlResult(rendered.html, outputDir, 'rendered');
+        return toTextResult({
+          html_path: stored.htmlPath,
+          format: 'html',
+          size: stored.size,
+          warnings: [...rendered.warnings, 'content_too_large'],
+        });
+      }
+
+      const outputDir = await createOutputDir('render-markdown');
+      const rendered = await renderMarkdown(content, {
+        theme: theme || 'light',
+        baseDir,
+        inlineAll: false,
+        fetchRemote: true,
+        outDir: outputDir,
+      });
+
+      const stored = await saveHtmlResult(rendered.html, outputDir, 'rendered');
+      return toTextResult({
+        html_path: stored.htmlPath,
+        format: 'html',
+        size: stored.size,
+        warnings: rendered.warnings,
+      });
+    } catch (error) {
+      return toErrorResult(error, 'render_failed');
+    }
+  },
+);
+
+server.registerTool(
+  'export_document',
+  {
+    description: 'Export markdown text into PDF or DOCX',
+    inputSchema: {
+      content: z.string().describe('Markdown source content'),
+      source_path: z.string().optional().describe('Source markdown path for relative images'),
+      format: z.enum(['pdf', 'docx']).describe('Export format'),
+      return_content: z.boolean().optional().describe('Return file bytes as base64'),
+    },
+  },
+  async ({ content, source_path, format, return_content }) => {
+    try {
+      const baseDir = getBaseDirFromSourcePath(source_path);
+      const outputDir = await createOutputDir('export-document');
+      let filePath;
+      let warnings = [];
+
+      if (format === 'pdf') {
+        const rendered = await renderMarkdown(content, {
+          baseDir,
+          inlineAll: true,
+          fetchRemote: true,
+          outDir: outputDir,
+          title: 'export',
+        });
+
+        const htmlPath = path.join(outputDir, 'export.html');
+        await fs.writeFile(htmlPath, rendered.html, 'utf8');
+
+        const pdf = await exportPDF(rendered.html, {
+          outDir: outputDir,
+          fileName: 'export.pdf',
+          htmlPath,
+        });
+        filePath = pdf.pdfPath;
+        warnings = [...warnings, ...rendered.warnings, ...pdf.warnings];
+      } else {
+        const docx = await exportDOCX(content, {
+          baseDir,
+          outDir: outputDir,
+          fileName: 'export.docx',
+        });
+        filePath = docx.docxPath;
+        warnings = [...warnings, ...docx.warnings];
+      }
+
+      const fileBuffer = await fs.readFile(filePath);
+      const fileSize = fileBuffer.byteLength;
+
+      if (return_content) {
+        const base64 = fileBuffer.toString('base64');
+        if (!maybeTooLargePayload(base64)) {
+          return toTextResult({
+            content_data: base64,
+            format,
+            size: fileSize,
+            warnings,
+          });
+        }
+
+        return toTextResult({
+          file_path: filePath,
+          format,
+          size: fileSize,
+          warnings: [...warnings, 'content_too_large'],
+        });
+      }
+
+      return toTextResult({
+        file_path: filePath,
+        format,
+        size: fileSize,
+        warnings,
+      });
+    } catch (error) {
+      return toErrorResult(error, 'export_failed');
+    }
+  },
+);
+
+server.registerTool(
+  'create_slideshow',
+  {
+    description: 'Create slideshow HTML from an image directory',
+    inputSchema: {
+      image_dir: z.string().describe('Absolute or relative image directory path'),
+      auto_play: z.number().optional().describe('Autoplay interval in seconds'),
+      auto_open: z.boolean().optional().describe('Open output automatically (ignored in MCP)'),
+      return_content: z.boolean().optional().describe('Return inline HTML content directly'),
+    },
+  },
+  async ({ image_dir, auto_play, return_content }) => {
+    try {
+      const outputDir = await createOutputDir('create-slideshow');
+      const wantsContent = Boolean(return_content);
+      const result = await createSlideshow(image_dir, {
+        autoPlay: auto_play,
+        inlineAll: wantsContent,
+        outDir: outputDir,
+      });
+
+      const htmlPath = path.join(outputDir, 'slideshow.html');
+      await fs.writeFile(htmlPath, result.html, 'utf8');
+      const fileSize = (await fs.stat(htmlPath)).size;
+
+      if (wantsContent) {
+        if (!maybeTooLargePayload(result.html)) {
+          return toTextResult({
+            content_data: result.html,
+            format: 'html',
+            size: byteLengthOfString(result.html),
+            warnings: result.warnings,
+          });
+        }
+
+        return toTextResult({
+          html_path: htmlPath,
+          format: 'html',
+          size: fileSize,
+          warnings: [...result.warnings, 'content_too_large'],
+        });
+      }
+
+      return toTextResult({
+        html_path: htmlPath,
+        format: 'html',
+        size: fileSize,
+        warnings: result.warnings,
+      });
+    } catch (error) {
+      return toErrorResult(error, 'slideshow_failed');
+    }
+  },
+);
+
+server.registerTool(
+  'open_file',
+  {
+    description: 'Open a local file/path using user preference or explicit mode: web/word/pdf/ppt',
+    inputSchema: {
+      file_path: z.string().describe('File path or image directory path'),
+      open_as: z.string().optional().describe('auto|web|word|pdf|ppt'),
+      theme: z.string().optional().describe('theme for web rendering'),
+      auto_play: z.number().optional().describe('auto play seconds for ppt mode'),
+      return_content: z.boolean().optional().describe('return generated content directly'),
+    },
+  },
+  async ({ file_path, open_as, theme, auto_play, return_content }) => {
+    try {
+      const preferences = await loadPreferences();
+      const requested = normalizeOpenMode(open_as || 'auto', 'auto');
+      const result = await openTarget(file_path, {
+        mode: requested,
+        defaultMode: preferences.default_open_mode,
+        theme: theme || preferences.default_theme,
+        autoPlay: auto_play,
+        returnContent: Boolean(return_content),
+        maxContentBytes: MAX_CONTENT_BYTES,
+      });
+
+      const payload = {
+        path: result.path,
+        content_data: result.content_data,
+        format: result.format,
+        size: result.size,
+        warnings: result.warnings || [],
+        resolved_mode: result.resolved_mode,
+      };
+
+      return toTextResult(payload);
+    } catch (error) {
+      return toErrorResult(error, 'open_failed');
+    }
+  },
+);
+
+server.registerTool(
+  'configure_user_preferences',
+  {
+    description: 'Set default open behavior for novice users',
+    inputSchema: {
+      default_open_mode: z.string().optional().describe('web|word|pdf|ppt'),
+      default_theme: z.string().optional().describe('default web theme'),
+    },
+  },
+  async ({ default_open_mode, default_theme }) => {
+    try {
+      const updates = {};
+      if (default_open_mode) {
+        updates.default_open_mode = normalizeOpenMode(default_open_mode, 'web');
+      }
+      if (default_theme) {
+        updates.default_theme = default_theme;
+      }
+
+      const preferences = Object.keys(updates).length
+        ? await updatePreferences(updates)
+        : await loadPreferences();
+
+      return toTextResult({
+        preferences,
+        config_path: getPreferencesPath(),
+      });
+    } catch (error) {
+      return toErrorResult(error, 'configure_failed');
+    }
+  },
+);
+
+server.registerTool(
+  'get_user_preferences',
+  {
+    description: 'Read current user preferences for open behavior',
+    inputSchema: {},
+  },
+  async () => {
+    try {
+      const preferences = await loadPreferences();
+      return toTextResult({
+        preferences,
+        config_path: getPreferencesPath(),
+      });
+    } catch (error) {
+      return toErrorResult(error, 'read_preferences_failed');
+    }
+  },
+);
+
+async function main() {
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  process.stderr.write('agent-reader MCP server running on stdio\n');
+}
+
+main().catch((error) => {
+  process.stderr.write(`server error: ${error.message}\n`);
+  process.exit(1);
+});

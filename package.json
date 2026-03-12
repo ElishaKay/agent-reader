@@ -1,0 +1,44 @@
+{
+  "name": "agent-reader",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "test"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "mcp": "node src/mcp/server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bin": {
+    "agent-reader": "./bin/agent-reader.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "vitest": "^4.0.18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "commander": "^14.0.3",
+    "docx": "^9.6.1",
+    "execa": "^9.6.1",
+    "github-markdown-css": "^5.9.0",
+    "highlight.js": "^11.11.1",
+    "markdown-it": "^14.1.1",
+    "open": "^11.0.0",
+    "sanitize-html": "^2.17.1",
+    "swiper": "^12.1.2",
+    "zod": "^4.3.6"
+  },
+  "optionalDependencies": {
+    "puppeteer": "^24.39.0"
+  }
+}
