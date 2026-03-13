@@ -108,7 +108,23 @@ html, body {
 }
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
 .toolbar { position: fixed; top: 14px; right: 16px; z-index: 110; display: flex; gap: 8px; }
-.toolbar button { border: none; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.toolbar button {
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 999px;
+  padding: 7px 14px;
+  cursor: pointer;
+  background: rgba(30,30,30,0.6);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 0.2s ease;
+}
+.toolbar button:hover { background: rgba(60,60,60,0.7); }
+.toolbar button svg { flex-shrink: 0; }
 .slide-toc-drawer {
   position: fixed;
   top: 0;
@@ -161,10 +177,69 @@ html, body {
 .main-swiper { flex: 1; width: 100vw; }
 .main-swiper .swiper-slide { display: flex; align-items: center; justify-content: center; background: #04070e; }
 .main-swiper img { max-width: 100%; max-height: calc(100vh - 120px); object-fit: contain; }
-.thumb-swiper { height: 112px; background: rgba(0,0,0,0.4); }
-.thumb-swiper .swiper-slide { width: 132px; opacity: 0.45; }
-.thumb-swiper .swiper-slide-thumb-active { opacity: 1; }
+.main-swiper .swiper-button-prev,
+.main-swiper .swiper-button-next {
+  width: 44px; height: 44px;
+  background: rgba(0,0,0,0.5);
+  border-radius: 50%;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.main-swiper .swiper-button-prev:hover,
+.main-swiper .swiper-button-next:hover {
+  background: rgba(0,0,0,0.8);
+  transform: scale(1.1);
+}
+.main-swiper .swiper-button-prev::after,
+.main-swiper .swiper-button-next::after {
+  font-size: 18px;
+  color: #fff;
+}
+.thumb-swiper { height: 112px; background: rgba(0,0,0,0.4); overflow: hidden; }
+.thumb-swiper .swiper-wrapper { scrollbar-width: none; }
+.thumb-swiper .swiper-wrapper::-webkit-scrollbar { display: none; }
+.thumb-swiper .swiper-slide {
+  width: 132px;
+  opacity: 0.45;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  overflow: hidden;
+  box-sizing: border-box;
+  transition: opacity 0.2s ease, border-color 0.2s ease;
+}
+.thumb-swiper .swiper-slide:hover { opacity: 0.8; }
+.thumb-swiper .swiper-slide-thumb-active {
+  opacity: 1;
+  border-color: #3B82F6;
+  box-shadow: 0 0 8px rgba(59,130,246,0.4);
+}
 .thumb-swiper img { width: 100%; height: 100%; object-fit: cover; }
+:fullscreen .shell { height: 100vh; }
+:fullscreen .thumb-swiper { display: none; }
+:fullscreen .toolbar { display: none; }
+:fullscreen .main-swiper { flex: 1; height: 100vh; }
+:fullscreen .main-swiper .swiper-slide { height: 100vh; background: #000; }
+:fullscreen .main-swiper img { max-height: 100vh; max-width: 100vw; }
+@media print {
+  * { margin: 0; padding: 0; }
+  body { background: #fff; }
+  .toolbar, .thumb-swiper, .slide-toc-drawer,
+  .swiper-button-prev, .swiper-button-next { display: none !important; }
+  .shell { display: block; min-height: auto; }
+  .main-swiper { overflow: visible !important; height: auto !important; }
+  .main-swiper .swiper-wrapper { display: block !important; transform: none !important; }
+  .main-swiper .swiper-slide {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 100vw !important;
+    height: 100vh !important;
+    page-break-after: always;
+    break-after: page;
+    background: #fff !important;
+  }
+  .main-swiper .swiper-slide:last-child { page-break-after: auto; break-after: auto; }
+  .main-swiper img { max-width: 90vw; max-height: 90vh; object-fit: contain; }
+}
 `;
 
   const nonce = randomBytes(16).toString('base64url');
@@ -232,9 +307,33 @@ fsBtn?.addEventListener('click', async () => {
     await document.exitFullscreen();
   }
 });
+
+const exportBtn = document.getElementById('export-btn');
+exportBtn?.addEventListener('click', async () => {
+  exportBtn.disabled = true;
+  exportBtn.textContent = '生成中…';
+  try {
+    const res = await fetch('/api/export?format=pdf&source=/_print.html');
+    if (!res.ok) throw new Error('export failed');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = res.headers.get('Content-Disposition')?.match(/filename="(.+)"/)?.[1] || 'slideshow.pdf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    alert('导出失败: ' + e.message);
+  } finally {
+    exportBtn.disabled = false;
+    exportBtn.textContent = '导出';
+  }
+});
 `;
 
-  const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none';`;
+  const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none';`;
 
   const html = template
     .replaceAll('{{TITLE}}', 'Agent Reader Slideshow')
@@ -246,8 +345,37 @@ fsBtn?.addEventListener('click', async () => {
     .replaceAll('{{NONCE}}', nonce)
     .replaceAll('{{SCRIPT}}', script);
 
+  const printSlides = files.map((f) =>
+    `<div class="page"><img src="./${f}"></div>`
+  ).join('\n');
+
+  const printWrapped = `<section data-id="print">${printSlides}</section>`;
+  const printAssetResult = await processAssets(printWrapped, {
+    baseDir: dirPath,
+    outDir,
+    inlineAll,
+    fetchRemote: false,
+  });
+  const processedPrintSlides = extractBetween(printAssetResult.html, 'print');
+
+  const printHtml = `<!doctype html>
+<html><head><meta charset="utf-8"><style>
+@page { size: A4 landscape; margin: 0; }
+* { margin: 0; padding: 0; }
+body { background: #fff; }
+.page {
+  width: 100vw; height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  page-break-after: always; break-after: page;
+  background: #fff;
+}
+.page:last-child { page-break-after: auto; break-after: auto; }
+img { max-width: 95vw; max-height: 95vh; object-fit: contain; }
+</style></head><body>${processedPrintSlides}</body></html>`;
+
   return {
     html,
+    printHtml,
     imageCount: files.length,
     assets: assetResult.assets,
     warnings,

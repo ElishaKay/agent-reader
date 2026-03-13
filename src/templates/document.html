@@ -1,28 +1,145 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="{{CSP}}" />
-    <title>{{TITLE}}</title>
-    <style>{{STYLES}}</style>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  </head>
-  <body>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Reader</title>
+    {{CSS_INJECTION}}
+</head>
+<body>
     <aside id="sidebar">
-      {{TOC}}
-    </aside>
-    <main id="content-wrapper">
-      <div class="doc-inner">
-        <div class="doc-toolbar">
-          <button id="btn-toc" type="button" data-toc-global-toggle aria-controls="sidebar" aria-expanded="true">隐藏目录</button>
-          <button id="btn-word" type="button">下载 Word</button>
-          <button id="btn-pdf" type="button" data-action="print">下载 PDF</button>
-          <button id="btn-ppt" type="button">演示模式</button>
+        <div class="sidebar-header">
+            <div class="logo">✨ Agent Reader</div>
         </div>
-        <div class="markdown-body">{{CONTENT}}</div>
-      </div>
+        <div id="toc-container">
+            {{TOC_CONTENT}}
+        </div>
+    </aside>
+
+    <main id="main-content">
+        <header class="doc-toolbar">
+            <button id="btn-toggle-toc" class="action-btn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h7"/></svg>
+                <span>收起目录</span>
+            </button>
+            <div class="toolbar-right">
+                <button id="btn-export-word" class="action-btn primary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.342a2 2 0 0 0-.602-1.43l-4.44-4.342A2 2 0 0 0 13.56 2H6a2 2 0 0 0-2 2z"/><path d="M9 13l2 3 2-3M11 10v6"/></svg>
+                    导出 Word
+                </button>
+                <button id="btn-export-pdf" class="action-btn primary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></svg>
+                    导出 PDF
+                </button>
+            </div>
+        </header>
+
+        <article class="markdown-body" id="content">
+            {{CONTENT}}
+        </article>
     </main>
-    <script nonce="{{NONCE}}">{{SCRIPT}}</script>
-  </body>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const sidebar = document.getElementById('sidebar');
+            const mainContent = document.getElementById('main-content');
+            const btnToggleToc = document.getElementById('btn-toggle-toc');
+
+            btnToggleToc.addEventListener('click', () => {
+                sidebar.classList.toggle('hidden');
+                mainContent.classList.toggle('expanded');
+                const span = btnToggleToc.querySelector('span');
+                span.textContent = sidebar.classList.contains('hidden') ? '展开目录' : '收起目录';
+            });
+
+            const tocItems = document.querySelectorAll('#toc-container li');
+            tocItems.forEach((li) => {
+                const nestedUl = li.querySelector('ul');
+                if (nestedUl) {
+                    li.classList.add('has-children');
+                    const toggleArrow = document.createElement('span');
+                    toggleArrow.className = 'toc-toggle-arrow';
+                    toggleArrow.innerHTML = '▼';
+                    li.insertBefore(toggleArrow, li.firstChild);
+                    toggleArrow.addEventListener('click', (event) => {
+                        event.stopPropagation();
+                        li.classList.toggle('collapsed');
+                        toggleArrow.innerHTML = li.classList.contains('collapsed') ? '▶' : '▼';
+                    });
+                }
+            });
+
+            // Auto-optimize table column widths: short-content columns stay on one line
+            document.querySelectorAll('.markdown-body table').forEach((table) => {
+                const rows = table.querySelectorAll('tr');
+                if (!rows.length) return;
+                const colCount = rows[0].children.length;
+                const visualLen = (text) => {
+                    let n = 0;
+                    for (const ch of text) n += ch.charCodeAt(0) > 0x7F ? 2 : 1;
+                    return n;
+                };
+                for (let col = 0; col < colCount; col++) {
+                    let maxVLen = 0;
+                    rows.forEach((row) => {
+                        const cell = row.children[col];
+                        if (cell) maxVLen = Math.max(maxVLen, visualLen(cell.textContent.trim()));
+                    });
+                    if (maxVLen <= 20) {
+                        rows.forEach((row) => {
+                            const cell = row.children[col];
+                            if (cell) {
+                                cell.style.whiteSpace = 'nowrap';
+                                cell.style.width = '1%';
+                            }
+                        });
+                    }
+                }
+            });
+
+            const getFileName = () => {
+                const h1 = document.querySelector('.markdown-body h1');
+                return h1 ? h1.innerText.trim() : 'Agent-Document';
+            };
+
+            async function triggerBackendExport(format, btnElement) {
+                const originalText = btnElement.innerHTML;
+                btnElement.innerHTML = `⏳ 正在请求后端生成完美 ${format.toUpperCase()}...`;
+                btnElement.disabled = true;
+
+                try {
+                    const source = encodeURIComponent(window.location.pathname || '/');
+                    const response = await fetch(`/api/export?format=${format}&source=${source}`);
+                    if (!response.ok) {
+                        throw new Error('后端导出接口未响应');
+                    }
+
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const anchor = document.createElement('a');
+                    anchor.href = url;
+                    anchor.download = `${getFileName()}.${format}`;
+                    document.body.appendChild(anchor);
+                    anchor.click();
+                    document.body.removeChild(anchor);
+                    window.URL.revokeObjectURL(url);
+                } catch (error) {
+                    console.error(error);
+                    window.alert('请求失败。\n要使用一键完美导出，请确保您是通过 "agent-reader render --serve" 启动了本地服务。');
+                } finally {
+                    btnElement.innerHTML = originalText;
+                    btnElement.disabled = false;
+                }
+            }
+
+            document.getElementById('btn-export-pdf').addEventListener('click', function handlePdf() {
+                triggerBackendExport('pdf', this);
+            });
+
+            document.getElementById('btn-export-word').addEventListener('click', function handleWord() {
+                triggerBackendExport('docx', this);
+            });
+        });
+    </script>
+</body>
 </html>

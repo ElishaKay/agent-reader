@@ -18,7 +18,7 @@ describe('renderMarkdown', () => {
     expect(result.html).toContain('<h1 id="hello">Hello</h1>');
     expect(result.html).toContain('<ul>');
     expect(result.html).toContain('<table>');
-    expect(result.html).toContain('aria-label="目录"');
+    expect(result.html).toContain('id="toc-container"');
     expect(result.html).toContain('href="#hello"');
   });
 
@@ -48,7 +48,7 @@ describe('renderMarkdown', () => {
     expect(result.html).toContain('class="hljs-keyword"');
   });
 
-  it('injects CSP nonce', async () => {
+  it('replaces template placeholders for css and toc', async () => {
     const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), 'agent-reader-test-'));
     const result = await renderMarkdown('# Hi', {
       outDir: outputDir,
@@ -56,9 +56,10 @@ describe('renderMarkdown', () => {
       fetchRemote: false,
     });
 
-    expect(result.html).toMatch(/Content-Security-Policy/);
-    expect(result.html).toMatch(/script-src 'nonce-[^']+'/);
-    expect(result.html).toMatch(/<script nonce="[^"]+">/);
+    expect(result.html).toContain('<style>');
+    expect(result.html).not.toContain('{{CSS_INJECTION}}');
+    expect(result.html).not.toContain('{{TOC_CONTENT}}');
+    expect(result.html).not.toContain('{{CONTENT}}');
   });
 
   it('creates stable ids for duplicated headings', async () => {
@@ -84,10 +85,9 @@ describe('renderMarkdown', () => {
       fetchRemote: false,
     });
 
-    expect(result.html).toContain('id="btn-toc"');
-    expect(result.html).toContain('id="btn-word"');
-    expect(result.html).toContain('id="btn-pdf"');
-    expect(result.html).toContain('id="btn-ppt"');
+    expect(result.html).toContain('id="btn-toggle-toc"');
+    expect(result.html).toContain('id="btn-export-word"');
+    expect(result.html).toContain('id="btn-export-pdf"');
     expect(result.html).toContain('class="toc-link toc-level-1"');
     expect(result.html).toContain('class="toc-link toc-level-2"');
     expect(result.html).toContain('class="toc-link toc-level-3"');
@@ -102,8 +102,8 @@ describe('renderMarkdown', () => {
       fetchRemote: false,
     });
 
-    expect(result.html).toContain('html2pdf.bundle.min.js');
-    expect(result.html).toContain('window.html2pdf');
-    expect(result.html).toContain("window.alert('已触发前端 Word 下载逻辑')");
+    expect(result.html).toContain('DOMContentLoaded');
+    expect(result.html).toContain('btn-export-word');
+    expect(result.html).toContain('btn-export-pdf');
   });
 });

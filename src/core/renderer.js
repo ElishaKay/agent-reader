@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -19,30 +18,6 @@ const HIGHLIGHT_CSS_PATH = require.resolve('highlight.js/styles/github.css');
 const TOC_BASE_CSS = `
 .markdown-body :is(h1, h2, h3, h4, h5, h6) {
   scroll-margin-top: 24px;
-}
-
-@media print {
-  #sidebar,
-  .doc-toolbar {
-    display: none !important;
-  }
-
-  body {
-    display: block !important;
-    height: auto !important;
-    overflow: visible !important;
-    background: #fff !important;
-  }
-
-  #content-wrapper {
-    overflow: visible !important;
-    padding: 0 !important;
-  }
-
-  .doc-inner {
-    max-width: none !important;
-    padding: 0 !important;
-  }
 }
 `;
 
@@ -135,23 +110,54 @@ function createMarkdownRenderer() {
   return instance;
 }
 
-function buildTocHtml(tocItems) {
-  const head = '<h2 class="toc-title">目录</h2>';
+function buildTocTree(tocItems) {
+  const root = { level: 0, children: [] };
+  const stack = [root];
 
-  if (!tocItems.length) {
-    return `<nav class="toc-panel" aria-label="目录">${head}<p class="toc-empty">当前文档没有标题结构</p></nav>`;
+  for (const item of tocItems) {
+    const node = {
+      id: item.id,
+      text: item.text,
+      level: Math.min(6, Math.max(1, Number(item.level) || 1)),
+      children: [],
+    };
+
+    while (stack.length > 1 && node.level <= stack[stack.length - 1].level) {
+      stack.pop();
+    }
+
+    const parent = stack[stack.length - 1];
+    parent.children.push(node);
+    stack.push(node);
   }
 
-  const links = tocItems
-    .map((item) => {
-      const safeText = escapeHtml(item.text);
-      const safeHref = escapeHtml(item.id);
-      const safeLevel = Math.min(6, Math.max(1, item.level));
-      return `<a class="toc-link toc-level-${safeLevel}" href="#${safeHref}" data-toc-id="${safeHref}">${safeText}</a>`;
+  return root.children;
+}
+
+function renderTocNodes(nodes) {
+  if (!nodes.length) {
+    return '';
+  }
+
+  const listHtml = nodes
+    .map((node) => {
+      const safeText = escapeHtml(node.text);
+      const safeId = escapeHtml(node.id);
+      const childHtml = renderTocNodes(node.children);
+      return `<li><a class="toc-link toc-level-${node.level}" href="#${safeId}" data-toc-id="${safeId}">${safeText}</a>${childHtml}</li>`;
     })
     .join('');
 
-  return `<nav class="toc-panel" aria-label="目录">${head}<div class="toc-links">${links}</div></nav>`;
+  return `<ul>${listHtml}</ul>`;
+}
+
+function buildTocHtml(tocItems) {
+  if (!tocItems.length) {
+    return '<p class="toc-empty">当前文档没有标题结构</p>';
+  }
+
+  const tree = buildTocTree(tocItems);
+  return renderTocNodes(tree);
 }
 
 async function loadStyles(theme) {
@@ -174,29 +180,20 @@ async function loadStyles(theme) {
     customThemePath ? fs.readFile(customThemePath, 'utf8') : Promise.resolve(''),
   ]);
 
-  return `${githubCss}\n${highlightCss}\n${builtInTheme}\n${TOC_BASE_CSS}\n${customTheme}`;
-}
-
-function buildCsp(nonce, allowRemoteImages) {
-  const imgSrc = allowRemoteImages ? "img-src 'self' data: https: http:" : "img-src 'self' data:";
-  return `default-src 'none'; script-src 'nonce-${nonce}' https://cdnjs.cloudflare.com; style-src 'unsafe-inline'; ${imgSrc}; font-src 'self' data:; base-uri 'none'; frame-ancestors 'none';`;
+  const mergedCss = `${githubCss}\n${highlightCss}\n${builtInTheme}\n${TOC_BASE_CSS}\n${customTheme}`;
+  return `<style>${mergedCss}</style>`;
 }
 
 function fillTemplate(template, params) {
   return template
-    .replaceAll('{{TITLE}}', params.title)
-    .replaceAll('{{CSP}}', params.csp)
-    .replaceAll('{{STYLES}}', params.styles)
-    .replaceAll('{{TOC}}', params.toc)
-    .replaceAll('{{CONTENT}}', params.content)
-    .replaceAll('{{NONCE}}', params.nonce)
-    .replaceAll('{{SCRIPT}}', params.script);
+    .replace('{{CSS_INJECTION}}', params.cssInjection)
+    .replace('{{TOC_CONTENT}}', params.tocContent)
+    .replace('{{CONTENT}}', params.content);
 }
 
 export async function renderMarkdown(markdownString, options = {}) {
   const {
     theme = 'light',
-    title = 'Agent Reader',
     baseDir,
     inlineAll = false,
     fetchRemote = true,
@@ -218,107 +215,21 @@ export async function renderMarkdown(markdownString, options = {}) {
   const tocItems = Array.isArray(env.__toc) ? env.__toc : [];
   const tocHtml = buildTocHtml(tocItems);
 
-  const [template, styles] = await Promise.all([
+  const [template, cssContent] = await Promise.all([
     fs.readFile(TEMPLATE_PATH, 'utf8'),
     loadStyles(theme),
   ]);
 
-  const nonce = randomBytes(16).toString('base64url');
-  const script = [
-    "document.querySelectorAll('a[href^=\"http\"]').forEach((a) => {",
-    "  if (a.target !== '_blank') a.target = '_blank';",
-    "  if (!a.rel) a.rel = 'noopener noreferrer';",
-    '});',
-    '',
-    "const sidebar = document.getElementById('sidebar');",
-    "const btnToc = document.getElementById('btn-toc');",
-    "const btnWord = document.getElementById('btn-word');",
-    "const btnPdf = document.getElementById('btn-pdf');",
-    "const btnPpt = document.getElementById('btn-ppt');",
-    "const tocLinks = Array.from(document.querySelectorAll('.toc-link[data-toc-id]'));",
-    "const sectionNodes = Array.from(document.querySelectorAll('.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4, .markdown-body h5, .markdown-body h6'));",
-    '',
-    'const setActiveToc = (id) => {',
-    '  tocLinks.forEach((link) => {',
-    "    const isActive = link.dataset.tocId === id;",
-    "    link.classList.toggle('is-active', isActive);",
-    '  });',
-    '};',
-    '',
-    "btnToc?.addEventListener('click', () => {",
-    '  if (!sidebar) return;',
-    "  const isHidden = sidebar.style.display === 'none';",
-    "  sidebar.style.display = isHidden ? '' : 'none';",
-    "  btnToc.textContent = isHidden ? '隐藏目录' : '显示目录';",
-    "  btnToc.setAttribute('aria-expanded', isHidden ? 'true' : 'false');",
-    '});',
-    '',
-    "btnPdf?.addEventListener('click', async () => {",
-    "  const target = document.querySelector('.markdown-body');",
-    '  if (!target) return;',
-    "  if (!window.html2pdf) {",
-    "    window.alert('PDF 下载库加载失败，请检查网络后重试');",
-    '    return;',
-    '  }',
-    '  try {',
-    '    await window.html2pdf().from(target).save("document.pdf");',
-    '  } catch (error) {',
-    "    window.alert('PDF 导出失败，请稍后重试');",
-    '  }',
-    '});',
-    '',
-    "btnWord?.addEventListener('click', () => {",
-    "  window.alert('已触发前端 Word 下载逻辑');",
-    '});',
-    '',
-    "btnPpt?.addEventListener('click', () => {",
-    "  window.alert('演示模式开发中');",
-    '});',
-    '',
-    'if (tocLinks.length && sectionNodes.length) {',
-    '  const byId = new Map(sectionNodes.map((node) => [node.id, node]));',
-    '  tocLinks.forEach((link) => {',
-    "    link.addEventListener('click', () => {",
-    "      const id = link.dataset.tocId;",
-    '      if (id) setActiveToc(id);',
-    '    });',
-    '  });',
-    "  if (location.hash && byId.has(location.hash.slice(1))) {",
-    '    setActiveToc(location.hash.slice(1));',
-    '  } else {',
-    '    setActiveToc(sectionNodes[0].id);',
-    '  }',
-    "  window.addEventListener('hashchange', () => {",
-    "    const id = location.hash.slice(1);",
-    '    if (byId.has(id)) setActiveToc(id);',
-    '  });',
-    '  const observer = new IntersectionObserver((entries) => {',
-    "    const visible = entries.filter((entry) => entry.isIntersecting && entry.target.id);",
-    '    if (!visible.length) return;',
-    '    visible.sort((a, b) => a.target.offsetTop - b.target.offsetTop);',
-    '    setActiveToc(visible[0].target.id);',
-    "  }, { rootMargin: '-20% 0px -70% 0px', threshold: [0, 1] });",
-    '  sectionNodes.forEach((node) => observer.observe(node));',
-    '}',
-  ].join('\n');
-
-  const csp = buildCsp(nonce, assetResult.retainedRemote);
-
   const html = fillTemplate(template, {
-    title,
-    csp,
-    styles,
-    toc: tocHtml,
+    cssInjection: cssContent,
+    tocContent: tocHtml,
     content: assetResult.html,
-    nonce,
-    script,
   });
 
   return {
     html,
     assets: assetResult.assets,
     warnings: assetResult.warnings,
-    nonce,
     toc: tocItems,
   };
 }

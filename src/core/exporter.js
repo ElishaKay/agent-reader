@@ -309,6 +309,7 @@ export async function checkPuppeteer() {
 export async function exportPDF(html, options = {}) {
   const {
     pageSize = 'A4',
+    landscape = false,
     outDir = os.tmpdir(),
     fileName = 'output.pdf',
     htmlPath,
@@ -325,7 +326,10 @@ export async function exportPDF(html, options = {}) {
   const warnings = [];
   const pdfPath = path.join(path.resolve(outDir), fileName);
 
-  const browser = await puppeteer.launch({ headless: true });
+  const browser = await puppeteer.launch({
+    headless: true,
+    args: landscape ? ['--allow-file-access-from-files'] : [],
+  });
   try {
     const page = await browser.newPage();
 
@@ -342,21 +346,68 @@ export async function exportPDF(html, options = {}) {
     await page.addStyleTag({
       content: `
 @page {
-  size: ${pageSize};
-  margin: 2cm 2.5cm;
+  size: ${pageSize}${landscape ? ' landscape' : ''};
+  margin: ${landscape ? '0' : '2cm 2.5cm'};
+}
+
+/* Hide sidebar and toolbar for PDF export */
+#sidebar { display: none !important; }
+.doc-toolbar { display: none !important; }
+body {
+  display: block !important;
+  overflow: visible !important;
+  height: auto !important;
+}
+#main-content {
+  overflow: visible !important;
+  flex: none !important;
+}
+.markdown-body {
+  max-width: 100% !important;
+  padding: 40px 0 20px !important;
+  margin: 0 auto !important;
 }
 
 thead { display: table-header-group; }
 h1, h2, h3, h4, h5, h6 { break-after: avoid; }
 pre { break-inside: auto; white-space: pre-wrap; word-break: break-word; }
-`,
+table { break-inside: auto; }
+tr { break-inside: avoid; }
+img { break-inside: avoid; max-width: 100%; }
+blockquote { break-inside: avoid; }`,
     });
+
+    if (landscape) {
+      await page.evaluate(() => {
+        const MAX_W = 1920;
+        const QUALITY = 0.82;
+        const imgs = document.querySelectorAll('img');
+        const promises = Array.from(imgs).map((img) => new Promise((resolve) => {
+          if (!img.naturalWidth) { resolve(); return; }
+          const scale = img.naturalWidth > MAX_W ? MAX_W / img.naturalWidth : 1;
+          const w = Math.round(img.naturalWidth * scale);
+          const h = Math.round(img.naturalHeight * scale);
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          img.src = canvas.toDataURL('image/jpeg', QUALITY);
+          img.onload = resolve;
+          img.onerror = resolve;
+        }));
+        return Promise.all(promises);
+      });
+    }
 
     await page.pdf({
       path: pdfPath,
       format: pageSize,
+      landscape,
       printBackground: true,
       preferCSSPageSize: true,
+      outline: true,
+      tagged: true,
     });
   } finally {
     await browser.close();
@@ -410,6 +461,84 @@ export async function exportDOCX(markdownString, options = {}) {
     warnings.push(warning);
 
     const document = markdownToDocx(markdownString);
+    const buffer = await Packer.toBuffer(document);
+    await fs.writeFile(docxPath, buffer);
+  }
+
+  const stat = await fs.stat(docxPath);
+  return {
+    docxPath,
+    size: stat.size,
+    warnings,
+  };
+}
+
+export async function exportDOCXFromHTML(htmlString, options = {}) {
+  const {
+    htmlPath,
+    baseDir,
+    outDir = os.tmpdir(),
+    fileName = 'output.docx',
+  } = options;
+
+  const targetDir = path.resolve(outDir);
+  await fs.mkdir(targetDir, { recursive: true });
+
+  const docxPath = path.join(targetDir, fileName);
+  const warnings = [];
+
+  const pandoc = await checkPandoc();
+  if (pandoc.available) {
+    const tempInput = htmlPath ? null : path.join(targetDir, `.temp-${Date.now()}.html`);
+    const inputPath = htmlPath ? path.resolve(htmlPath) : tempInput;
+
+    if (!htmlPath) {
+      await fs.writeFile(inputPath, htmlString, 'utf8');
+    }
+
+    const args = [
+      inputPath,
+      '-f',
+      'html',
+      '-o',
+      docxPath,
+      `--reference-doc=${REFERENCE_DOC_PATH}`,
+      '--toc',
+      '--toc-depth=3',
+    ];
+
+    if (baseDir) {
+      args.push(`--resource-path=${path.resolve(baseDir)}`);
+    }
+
+    try {
+      await execa('pandoc', args);
+    } finally {
+      if (tempInput) {
+        await fs.rm(tempInput, { force: true }).catch(() => {});
+      }
+    }
+  } else {
+    warnings.push('Pandoc not found, using text-only DOCX fallback.');
+
+    const plainText = String(htmlString || '')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const document = new Document({
+      sections: [
+        {
+          children: [paragraphFromText(plainText || ' ')],
+        },
+      ],
+    });
     const buffer = await Packer.toBuffer(document);
     await fs.writeFile(docxPath, buffer);
   }

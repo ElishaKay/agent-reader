@@ -86,6 +86,35 @@ function dedupeWarnings(warnings) {
   return [...new Set((warnings || []).filter(Boolean))];
 }
 
+async function buildPrintHtml(imageDir) {
+  const absDir = path.resolve(imageDir);
+  const entries = await fs.readdir(absDir, { withFileTypes: true });
+  const images = entries
+    .filter((e) => e.isFile() && /\.(png|jpe?g|gif|svg|webp)$/i.test(e.name))
+    .map((e) => e.name)
+    .sort();
+
+  const slides = images.map((name) => {
+    const src = `file://${path.join(absDir, name)}`;
+    return `<div class="page"><img src="${src}"></div>`;
+  }).join('\n');
+
+  return `<!doctype html>
+<html><head><meta charset="utf-8"><style>
+@page { size: A4 landscape; margin: 0; }
+* { margin: 0; padding: 0; }
+body { background: #fff; }
+.page {
+  width: 100vw; height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  page-break-after: always; break-after: page;
+  background: #fff;
+}
+.page:last-child { page-break-after: auto; break-after: auto; }
+img { max-width: 95vw; max-height: 95vh; object-fit: contain; }
+</style></head><body>${slides}</body></html>`;
+}
+
 function normalizeFormat(format) {
   const value = String(format || '').toLowerCase();
   if (!['pdf', 'docx'].includes(value)) {
@@ -284,6 +313,43 @@ export async function slidesCommand(dir, options) {
 
     const outPath = path.join(outputDir, 'slideshow.html');
     await fs.writeFile(outPath, result.html, 'utf8');
+
+    const printHtmlPath = path.join(outputDir, '_print.html');
+    await fs.writeFile(printHtmlPath, result.printHtml, 'utf8');
+
+    const format = String(options.format || '').toLowerCase();
+    const dirName = path.basename(inputDir);
+
+    if (format === 'pdf') {
+      const pdf = await exportPDF(result.printHtml, {
+        pageSize: 'A4',
+        landscape: true,
+        outDir: outputDir,
+        fileName: `${dirName}.pdf`,
+        htmlPath: printHtmlPath,
+      });
+
+      const pdfWarnings = dedupeWarnings([...result.warnings, ...(pdf.warnings || [])]);
+
+      await maybeOpenPath(pdf.pdfPath, mode.autoOpen);
+
+      const payload = {
+        path: pdf.pdfPath,
+        format: 'pdf',
+        size: pdf.size,
+        warnings: pdfWarnings,
+        image_count: result.imageCount,
+      };
+
+      if (mode.jsonOnly) {
+        mode.logger.json(payload);
+      } else {
+        mode.logger.info(`generated: ${pdf.pdfPath}`);
+        mode.logger.info(`images: ${result.imageCount}`);
+      }
+
+      return payload;
+    }
 
     const serve = await maybeServeOutput(options, outputDir, outPath, mode.logger, mode.jsonOnly);
 

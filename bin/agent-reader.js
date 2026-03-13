@@ -39,6 +39,8 @@ setupCommonCommandOptions(
     .command('slides <dir>')
     .description('Create slideshow HTML from image directory')
     .option('--auto <seconds>', 'auto play interval in seconds')
+    .option('--format <format>', 'export format: pdf')
+    .option('--page-size <size>', 'PDF page size: A4|Letter|A3', 'A4')
     .action((dir, options) => runCommandSafely(() => slidesCommand(dir, options))),
 );
 
