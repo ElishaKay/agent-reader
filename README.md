@@ -163,6 +163,44 @@ agent-reader clean
 agent-reader doctor
 ```
 
+## 🦞 OpenClaw 快速接入
+
+> OpenClaw 用户？30 秒接入，立刻获得文档美化能力。
+
+### 一步接入（MCP 直连）
+
+在你的 MCP 配置中添加：
+
+```json
+{
+  "mcpServers": {
+    "agent-reader": {
+      "command": "npx",
+      "args": ["-y", "agent-reader", "mcp"]
+    }
+  }
+}
+```
+
+接入后你可以直接对 OpenClaw 说：
+
+| 你说 | OpenClaw 调用 | 结果 |
+|------|--------------|------|
+| "帮我把这个 Markdown 做成 PDF" | `export_document` | 生成 PDF 文件 |
+| "整理成 Word 发给客户" | `export_document` | 生成 DOCX 文件 |
+| "做成网页给我看看" | `render_markdown` | 生成带目录的网页 |
+| "把这些图片做成幻灯片" | `create_slideshow` | 生成全屏幻灯片 |
+| "幻灯片导出 PDF" | `export_slideshow` | 每张图一页 PDF |
+| "打开这个文件" | `open_file` | 按偏好自动处理 |
+
+### Skill 文档
+
+完整的工具参数、输入输出示例、错误处理说明见 [`SKILL.md`](./SKILL.md)。
+
+OpenClaw 专用 schema 见 [`openclaw-skill/`](./openclaw-skill/)。
+
+---
+
 ## 🤖 给 AI Agent 用
 
 ### CLI Agent 模式
