@@ -13,7 +13,8 @@ const THEME_DIR = path.join(__dirname, 'themes');
 const TEMPLATE_PATH = path.resolve(__dirname, '../templates/document.html');
 
 const GITHUB_MARKDOWN_CSS_PATH = require.resolve('github-markdown-css/github-markdown.css');
-const HIGHLIGHT_CSS_PATH = require.resolve('highlight.js/styles/github.css');
+const HIGHLIGHT_CSS_LIGHT = require.resolve('highlight.js/styles/github.css');
+const HIGHLIGHT_CSS_DARK = require.resolve('highlight.js/styles/github-dark.css');
 
 const TOC_BASE_CSS = `
 .markdown-body :is(h1, h2, h3, h4, h5, h6) {
@@ -165,18 +166,18 @@ async function loadStyles(theme) {
   const builtInThemePath =
     themeName === 'dark'
       ? path.join(THEME_DIR, 'dark.css')
-      : themeName === 'print'
-        ? path.join(THEME_DIR, 'print.css')
-        : path.join(THEME_DIR, 'light.css');
+      : path.join(THEME_DIR, 'light.css');
   const customThemePath =
-    themeName === 'light' || themeName === 'dark' || themeName === 'print'
+    themeName === 'light' || themeName === 'dark'
       ? null
       : path.resolve(themeName);
+
+  const highlightCssPath = themeName === 'dark' ? HIGHLIGHT_CSS_DARK : HIGHLIGHT_CSS_LIGHT;
 
   const [builtInTheme, githubCss, highlightCss, customTheme = ''] = await Promise.all([
     fs.readFile(builtInThemePath, 'utf8'),
     fs.readFile(GITHUB_MARKDOWN_CSS_PATH, 'utf8'),
-    fs.readFile(HIGHLIGHT_CSS_PATH, 'utf8'),
+    fs.readFile(highlightCssPath, 'utf8'),
     customThemePath ? fs.readFile(customThemePath, 'utf8') : Promise.resolve(''),
   ]);
 

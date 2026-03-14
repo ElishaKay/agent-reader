@@ -93,7 +93,6 @@ agent-reader render 你的文件.md
 ```bash
 agent-reader render 你的文件.md --theme light   # 亮色（默认）
 agent-reader render 你的文件.md --theme dark    # 暗色
-agent-reader render 你的文件.md --theme print   # 打印友好
 ```
 
 ### 导出 Word
