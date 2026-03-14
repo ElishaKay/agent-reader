@@ -26,6 +26,29 @@ AI Agent 擅长生成内容，但输出的 Markdown 对普通人不友好。Agen
 
 ---
 
+## 💡 适用场景
+
+- 🏢 AI Agent 生成报告/方案 → 一键变成可以直接发给客户的 PDF 或 Word
+- 📄 Claude / GPT 输出的长文档 → 不用手动复制到 Word 调格式，自动排版
+- 🎨 AI 生图工具批量出图 → 一键做成全屏幻灯片，现场演示或存档分享
+- ⚙️ 团队内部 AI 工作流 → MCP 接入后 Agent 自动输出专业文档，零人工干预
+
+---
+
+## 📦 安装
+
+```bash
+npm install -g agent-reader
+```
+
+验证：`agent-reader doctor`，全是 ✓ 就装好了。
+
+需要 Node.js 18+，终端输入 `node -v` 检查，没有去 https://nodejs.org 下载。
+
+> 开发模式：clone 仓库后 `npm install && npm link`
+
+---
+
 ## 🦞 OpenClaw 快速接入
 
 > OpenClaw 用户？30 秒接入，立刻获得文档美化能力。
@@ -104,29 +127,6 @@ agent-reader render report.md --profile agent
 agent-reader export report.md --format docx --profile agent
 # {"path":"...","format":"docx","size":8765,"warnings":[]}
 ```
-
----
-
-## 💡 适用场景
-
-- 🏢 AI Agent 生成报告/方案 → 直接交付给客户看
-- 📄 Claude / GPT 输出的长文档 → 不用手动复制到 Word 调格式
-- 🎨 AI 生图工具（Nano Banana 等）批量出图 → 一键做成幻灯片展示
-- ⚙️ 团队内部 AI 工作流 → MCP 接入后 Agent 自动输出专业文档
-
----
-
-## 📦 安装
-
-```bash
-npm install -g agent-reader
-```
-
-验证：`agent-reader doctor`，全是 ✓ 就装好了。
-
-需要 Node.js 18+，终端输入 `node -v` 检查，没有去 https://nodejs.org 下载。
-
-> 开发模式：clone 仓库后 `npm install && npm link`
 
 ---
 
