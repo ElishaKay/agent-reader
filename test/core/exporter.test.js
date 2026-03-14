@@ -174,12 +174,15 @@ describe('pandoc hint helpers', () => {
 
 function createMockPuppeteer({ failOnLaunchCalls = [] } = {}) {
   const launchArgsCalls = [];
+  const evaluateCalls = [];
   let launchCount = 0;
 
   const page = {
     goto: async () => {},
     setContent: async () => {},
-    evaluate: async () => {},
+    evaluate: async (script) => {
+      evaluateCalls.push(typeof script === 'function' ? script.toString() : String(script));
+    },
     addStyleTag: async () => {},
     pdf: async ({ path: pdfPath }) => {
       await fs.writeFile(pdfPath, Buffer.from('PDF'));
@@ -203,6 +206,7 @@ function createMockPuppeteer({ failOnLaunchCalls = [] } = {}) {
   return {
     puppeteer,
     launchArgsCalls,
+    evaluateCalls,
   };
 }
 
@@ -255,5 +259,26 @@ describe('exportPDF sandbox fallback', () => {
 
     expect(mocked.launchArgsCalls).toHaveLength(1);
     expect(mocked.launchArgsCalls[0]).toContain('--no-sandbox');
+  });
+});
+
+describe('exportPDF landscape stability', () => {
+  it('does not run landscape image recompression script', async () => {
+    const outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pdf-landscape-'));
+    const mocked = createMockPuppeteer();
+
+    const result = await exportPDF('<h1>slides</h1>', {
+      outDir,
+      fileName: 'slides.pdf',
+      landscape: true,
+      puppeteerInstance: mocked.puppeteer,
+    });
+
+    expect(result.size).toBeGreaterThan(0);
+    expect(mocked.launchArgsCalls).toHaveLength(1);
+    expect(mocked.launchArgsCalls[0]).toContain('--allow-file-access-from-files');
+    expect(mocked.evaluateCalls.length).toBeGreaterThanOrEqual(1);
+    expect(mocked.evaluateCalls.join('\n')).not.toContain('toDataURL');
+    expect(mocked.evaluateCalls.join('\n')).not.toContain('createElement(\'canvas\')');
   });
 });

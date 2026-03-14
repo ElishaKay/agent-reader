@@ -72,7 +72,7 @@ async function saveHtmlResult(html, outputDir, name = 'output') {
 
 const server = new McpServer({
   name: 'agent-reader',
-  version: '1.1.2',
+  version: '1.1.3',
 });
 
 server.registerTool(

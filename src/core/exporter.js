@@ -760,29 +760,6 @@ img { break-inside: avoid; max-width: 100%; }
 blockquote { break-inside: avoid; }`,
     });
 
-    if (landscape) {
-      await page.evaluate(() => {
-        const MAX_W = 1920;
-        const QUALITY = 0.82;
-        const imgs = document.querySelectorAll('img');
-        const promises = Array.from(imgs).map((img) => new Promise((resolve) => {
-          if (!img.naturalWidth) { resolve(); return; }
-          const scale = img.naturalWidth > MAX_W ? MAX_W / img.naturalWidth : 1;
-          const w = Math.round(img.naturalWidth * scale);
-          const h = Math.round(img.naturalHeight * scale);
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          img.src = canvas.toDataURL('image/jpeg', QUALITY);
-          img.onload = resolve;
-          img.onerror = resolve;
-        }));
-        return Promise.all(promises);
-      });
-    }
-
     await page.pdf({
       path: pdfPath,
       format: pageSize,
