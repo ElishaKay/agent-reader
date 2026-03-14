@@ -1,0 +1,4 @@
+-- Pandoc Lua filter for docx: placeholder
+-- Column widths are now handled by Markdown preprocessing (proportional dashes)
+-- and python-docx postprocessing (tblLayout=fixed).
+-- This filter is kept as a hook point for future table enhancements.

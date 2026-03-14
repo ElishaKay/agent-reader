@@ -31,28 +31,31 @@ const doc = new Document({
         },
         paragraph: {
           spacing: { line: 360, before: 60, after: 120 }, // 1.5x line spacing
+          alignment: AlignmentType.BOTH,
         },
       },
       heading1: {
         run: {
           font: { ascii: FONT_EN, eastAsia: FONT_CN, hAnsi: FONT_EN },
-          size: 56, // 28pt
+          size: 40, // 20pt — fits long CJK titles on one line
           bold: true,
           color: COLOR_HEADING,
         },
         paragraph: {
-          spacing: { before: 480, after: 240 },
+          spacing: { before: 0, after: 80 },
+          alignment: AlignmentType.LEFT,
         },
       },
       heading2: {
         run: {
           font: { ascii: FONT_EN, eastAsia: FONT_CN, hAnsi: FONT_EN },
-          size: 40, // 20pt
+          size: 36, // 18pt
           bold: true,
           color: COLOR_HEADING,
         },
         paragraph: {
-          spacing: { before: 400, after: 200 },
+          spacing: { before: 200, after: 80 },
+          alignment: AlignmentType.LEFT,
         },
       },
       heading3: {
@@ -63,7 +66,8 @@ const doc = new Document({
           color: '333333',
         },
         paragraph: {
-          spacing: { before: 320, after: 160 },
+          spacing: { before: 320, after: 100 },
+          alignment: AlignmentType.LEFT,
         },
       },
       heading4: {
@@ -74,7 +78,8 @@ const doc = new Document({
           color: '444444',
         },
         paragraph: {
-          spacing: { before: 240, after: 120 },
+          spacing: { before: 240, after: 80 },
+          alignment: AlignmentType.LEFT,
         },
       },
     },
@@ -90,8 +95,9 @@ const doc = new Document({
           size: 22,
         },
         paragraph: {
-          indent: { left: convertInchesToTwip(0.4), right: convertInchesToTwip(0.2) },
-          spacing: { before: 200, after: 200, line: 360 },
+          indent: { left: convertInchesToTwip(0.25) },
+          spacing: { before: 80, after: 80, line: 360 },
+          alignment: AlignmentType.LEFT,
         },
       },
       {
@@ -119,6 +125,7 @@ const doc = new Document({
         },
         paragraph: {
           spacing: { before: 60, after: 120, line: 360 },
+          alignment: AlignmentType.BOTH,
         },
       },
       {
@@ -132,6 +139,7 @@ const doc = new Document({
         },
         paragraph: {
           spacing: { before: 60, after: 120, line: 360 },
+          alignment: AlignmentType.BOTH,
         },
       },
       {
@@ -167,8 +175,8 @@ const doc = new Document({
       properties: {
         page: {
           margin: {
-            top: convertInchesToTwip(1),
-            bottom: convertInchesToTwip(1),
+            top: convertInchesToTwip(0.6),
+            bottom: convertInchesToTwip(0.8),
             left: convertInchesToTwip(1.2),
             right: convertInchesToTwip(1.2),
           },

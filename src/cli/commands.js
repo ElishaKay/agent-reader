@@ -4,7 +4,7 @@ import open from 'open';
 import { execa } from 'execa';
 import { renderMarkdown } from '../core/renderer.js';
 import { createSlideshow } from '../core/slideshow.js';
-import { checkPandoc, checkPuppeteer, exportDOCX, exportPDF } from '../core/exporter.js';
+import { checkPandoc, checkPuppeteer, exportDOCX, exportDOCXFromHTML, exportPDF } from '../core/exporter.js';
 import { openTarget } from '../core/opener.js';
 import { cleanOldOutputs, createOutputDir } from '../utils/output.js';
 import { createLogger } from '../utils/logger.js';

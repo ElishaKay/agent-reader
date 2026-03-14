@@ -21,6 +21,8 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const REFERENCE_DOC_PATH = path.join(__dirname, 'templates', 'reference.docx');
+const LUA_TABLE_FILTER = path.join(__dirname, 'templates', 'docx-table.lua');
+const POSTPROCESS_SCRIPT = path.join(__dirname, '..', '..', 'scripts', 'postprocess-docx.py');
 
 const markdownParser = new MarkdownIt({ html: false, linkify: true, typographer: true });
 
@@ -265,13 +267,136 @@ function markdownToDocx(markdown) {
   return new Document({
     sections: [
       {
-        children: [
-          ...buildDocxTocParagraphs(tocEntries),
-          ...children,
-        ],
+        children,
       },
     ],
   });
+}
+
+/**
+ * Convert Markdown to HTML with smart table column widths.
+ * Uses markdown-it to render, then injects <colgroup> with proportional
+ * widths based on content length. Pandoc respects colgroup widths when
+ * converting HTML → DOCX, unlike pipe/grid table width hints.
+ */
+function markdownToHtmlWithTableWidths(markdown) {
+  // First render to HTML normally
+  let html = markdownParser.render(markdown);
+
+  // Parse original markdown to measure table column content widths
+  const tokens = markdownParser.parse(markdown, {});
+  const tables = [];
+  let tableIdx = -1;
+
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    if (token.type === 'table_open') {
+      tableIdx += 1;
+      tables[tableIdx] = { maxLen: [], ncols: 0 };
+      continue;
+    }
+    if (token.type === 'table_close') continue;
+    if (tableIdx < 0) continue;
+
+    if (token.type === 'inline') {
+      const text = inlineToPlainText(token).trim();
+      const tbl = tables[tableIdx];
+      // Track which column we're in
+      if (tbl._currentCol !== undefined) {
+        let w = 0;
+        for (const ch of text) {
+          const code = ch.codePointAt(0);
+          if (
+            (code >= 0x4E00 && code <= 0x9FFF)
+            || (code >= 0x3000 && code <= 0x303F)
+            || (code >= 0xFF00 && code <= 0xFFEF)
+            || (code >= 0x3400 && code <= 0x4DBF)
+          ) {
+            w += 2;
+          } else {
+            w += 1;
+          }
+        }
+        const ci = tbl._currentCol;
+        tbl.maxLen[ci] = Math.max(tbl.maxLen[ci] || 1, w);
+      }
+    }
+
+    if (token.type === 'th_open' || token.type === 'td_open') {
+      const tbl = tables[tableIdx];
+      if (tbl._currentCol === undefined) tbl._currentCol = 0;
+      else tbl._currentCol += 1;
+      continue;
+    }
+    if (token.type === 'tr_open') {
+      const tbl = tables[tableIdx];
+      tbl._currentCol = -1;
+      continue;
+    }
+    if (token.type === 'tr_close') {
+      const tbl = tables[tableIdx];
+      tbl.ncols = Math.max(tbl.ncols, (tbl._currentCol || 0) + 1);
+      continue;
+    }
+  }
+
+  // Now inject <colgroup> into each <table> in the HTML
+  let tIdx = 0;
+  html = html.replace(/<table>/g, () => {
+    const tbl = tables[tIdx];
+    tIdx += 1;
+    if (!tbl || tbl.ncols === 0) return '<table>';
+
+    // Smart proportional widths with first-column protection and max-width caps
+    const needed = [];
+    for (let c = 0; c < tbl.ncols; c += 1) {
+      const rawLen = tbl.maxLen[c] || 1;
+      // Penalize extremely long columns (>80 chars) to prevent them from dominating
+      // Use sqrt to compress their weight while still giving them more space
+      needed[c] = rawLen > 80 ? Math.sqrt(rawLen * 80) : rawLen;
+    }
+    const totalNeeded = needed.reduce((a, b) => a + b, 0);
+
+    // Raw proportional percentages
+    let pcts = needed.map((n) => Math.round((n / totalNeeded) * 100));
+
+    // First column protection: always at least 18% (common label/title column)
+    if (tbl.ncols >= 2 && pcts[0] < 18) {
+      pcts[0] = 18;
+    }
+
+    // Cap maximum: no column should exceed 65% (prevents one column from dominating)
+    for (let c = 0; c < tbl.ncols; c += 1) {
+      if (pcts[c] > 65) pcts[c] = 65;
+    }
+
+    // Apply smart minimums based on content length
+    for (let c = 0; c < tbl.ncols; c += 1) {
+      const len = tbl.maxLen[c] || 1;
+      const minPct = len <= 4 ? 6 : len <= 8 ? 10 : 12;
+      if (pcts[c] < minPct) pcts[c] = minPct;
+    }
+
+    // Normalize to 100%
+    const pctTotal = pcts.reduce((a, b) => a + b, 0);
+    if (pctTotal !== 100) {
+      // Distribute the difference proportionally to non-first columns
+      const diff = 100 - pctTotal;
+      const adjustableCols = tbl.ncols > 1 ? tbl.ncols - 1 : 1;
+      const perCol = Math.floor(diff / adjustableCols);
+      for (let c = 1; c < tbl.ncols; c += 1) {
+        pcts[c] += perCol;
+      }
+      // Put any remainder on the last column
+      pcts[pcts.length - 1] += diff - (perCol * adjustableCols);
+    }
+
+    // Use width attribute (not style) — Pandoc respects this more reliably
+    const colgroup = `<colgroup>${pcts.map((p) => `<col width="${p}%" />`).join('')}</colgroup>`;
+    return `<table>${colgroup}`;
+  });
+
+  return html;
 }
 
 export async function checkPandoc() {
@@ -435,16 +560,19 @@ export async function exportDOCX(markdownString, options = {}) {
 
   const pandoc = await checkPandoc();
   if (pandoc.available) {
-    const tempInput = path.join(targetDir, `.temp-${Date.now()}.md`);
-    await fs.writeFile(tempInput, markdownString, 'utf8');
+    // Convert MD → HTML with smart colgroup widths, then HTML → DOCX via Pandoc
+    // Pandoc respects <colgroup> width percentages in HTML input
+    const htmlContent = markdownToHtmlWithTableWidths(markdownString);
+    const tempInput = path.join(targetDir, `.temp-${Date.now()}.html`);
+    await fs.writeFile(tempInput, htmlContent, 'utf8');
 
     const args = [
       tempInput,
+      '-f',
+      'html',
       '-o',
       docxPath,
       `--reference-doc=${REFERENCE_DOC_PATH}`,
-      '--toc',
-      '--toc-depth=3',
     ];
 
     if (baseDir) {
@@ -453,6 +581,8 @@ export async function exportDOCX(markdownString, options = {}) {
 
     try {
       await execa('pandoc', args);
+      // Post-process: style tables (header bg, bold, centered)
+      await execa('python3', [POSTPROCESS_SCRIPT, docxPath]).catch(() => {});
     } finally {
       await fs.rm(tempInput, { force: true }).catch(() => {});
     }
@@ -487,24 +617,53 @@ export async function exportDOCXFromHTML(htmlString, options = {}) {
   const docxPath = path.join(targetDir, fileName);
   const warnings = [];
 
+  // Read the full HTML (from file or string)
+  let fullHtml = htmlString || '';
+  if (htmlPath) {
+    fullHtml = await fs.readFile(path.resolve(htmlPath), 'utf8');
+  }
+
+  // Strip UI elements (sidebar, toolbar) — only keep .markdown-body content
+  // This prevents navigation/TOC UI from leaking into the Word document
+  const bodyMatch = fullHtml.match(/<div[^>]*class="markdown-body"[^>]*>([\s\S]*?)<\/div>\s*<\/div>\s*(?:<script|$)/i);
+  if (bodyMatch) {
+    fullHtml = bodyMatch[1];
+  } else {
+    // Try a simpler match: extract content between markdown-body div
+    const startIdx = fullHtml.indexOf('class="markdown-body"');
+    if (startIdx !== -1) {
+      const tagEnd = fullHtml.indexOf('>', startIdx);
+      if (tagEnd !== -1) {
+        // Find the content after the opening tag, strip scripts/style at the end
+        let content = fullHtml.substring(tagEnd + 1);
+        // Remove trailing scripts and closing divs
+        content = content.replace(/<script[\s\S]*$/i, '');
+        // Remove sidebar and toolbar remnants
+        content = content.replace(/<div[^>]*id="sidebar"[\s\S]*?<\/div>\s*<\/div>/gi, '');
+        content = content.replace(/<div[^>]*class="doc-toolbar"[\s\S]*?<\/div>\s*<\/div>/gi, '');
+        fullHtml = content;
+      }
+    }
+  }
+
+  // Also strip any remaining UI elements by tag/class
+  fullHtml = fullHtml.replace(/<nav[\s\S]*?<\/nav>/gi, '');
+  fullHtml = fullHtml.replace(/<div[^>]*id="sidebar"[\s\S]*?<\/div>/gi, '');
+  fullHtml = fullHtml.replace(/<div[^>]*class="doc-toolbar"[\s\S]*?<\/div>/gi, '');
+
   const pandoc = await checkPandoc();
   if (pandoc.available) {
-    const tempInput = htmlPath ? null : path.join(targetDir, `.temp-${Date.now()}.html`);
-    const inputPath = htmlPath ? path.resolve(htmlPath) : tempInput;
-
-    if (!htmlPath) {
-      await fs.writeFile(inputPath, htmlString, 'utf8');
-    }
+    const tempInput = path.join(targetDir, `.temp-${Date.now()}.html`);
+    await fs.writeFile(tempInput, fullHtml, 'utf8');
 
     const args = [
-      inputPath,
+      tempInput,
       '-f',
       'html',
       '-o',
       docxPath,
       `--reference-doc=${REFERENCE_DOC_PATH}`,
-      '--toc',
-      '--toc-depth=3',
+      `--lua-filter=${LUA_TABLE_FILTER}`,
     ];
 
     if (baseDir) {
@@ -513,10 +672,9 @@ export async function exportDOCXFromHTML(htmlString, options = {}) {
 
     try {
       await execa('pandoc', args);
+      await execa('python3', [POSTPROCESS_SCRIPT, docxPath]).catch(() => {});
     } finally {
-      if (tempInput) {
-        await fs.rm(tempInput, { force: true }).catch(() => {});
-      }
+      await fs.rm(tempInput, { force: true }).catch(() => {});
     }
   } else {
     warnings.push('Pandoc not found, using text-only DOCX fallback.');
