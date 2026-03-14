@@ -232,6 +232,7 @@ Claude Desktop 配置（`claude_desktop_config.json`）：
 ## 云环境部署
 
 在 Docker/CI 中，Agent Reader 会自动检测环境并在需要时为 Puppeteer 关闭沙盒参数（`--no-sandbox` 等）。
+在部分非标准云环境里，`auto` 模式首次失败时也会自动重试一次 `no-sandbox`，减少手动排障。
 
 手动覆盖方式：
 

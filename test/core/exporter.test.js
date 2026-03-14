@@ -1,9 +1,13 @@
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import MarkdownIt from 'markdown-it';
 import { ExternalHyperlink, TextRun } from 'docx';
 import { describe, expect, it } from 'vitest';
 import {
   createPandocFallbackWarnings,
   detectContainerEnv,
+  exportPDF,
   getPandocInstallHint,
   getSandboxArgs,
   inlineToDocxRuns,
@@ -165,5 +169,91 @@ describe('pandoc hint helpers', () => {
     const warnings = createPandocFallbackWarnings('win32');
     expect(warnings[0]).toBe('pandoc_not_found');
     expect(warnings[1]).toContain('winget install pandoc');
+  });
+});
+
+function createMockPuppeteer({ failOnLaunchCalls = [] } = {}) {
+  const launchArgsCalls = [];
+  let launchCount = 0;
+
+  const page = {
+    goto: async () => {},
+    setContent: async () => {},
+    evaluate: async () => {},
+    addStyleTag: async () => {},
+    pdf: async ({ path: pdfPath }) => {
+      await fs.writeFile(pdfPath, Buffer.from('PDF'));
+    },
+  };
+
+  const puppeteer = {
+    launch: async ({ args }) => {
+      launchCount += 1;
+      launchArgsCalls.push(args);
+      if (failOnLaunchCalls.includes(launchCount)) {
+        throw new Error(`launch failed #${launchCount}`);
+      }
+      return {
+        newPage: async () => page,
+        close: async () => {},
+      };
+    },
+  };
+
+  return {
+    puppeteer,
+    launchArgsCalls,
+  };
+}
+
+describe('exportPDF sandbox fallback', () => {
+  it('retries with no-sandbox once when auto mode fails initially', async () => {
+    const outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pdf-retry-'));
+    const mocked = createMockPuppeteer({ failOnLaunchCalls: [1] });
+
+    const result = await exportPDF('<h1>hello</h1>', {
+      outDir,
+      fileName: 'retry.pdf',
+      sandbox: 'auto',
+      sandboxRuntime: { env: {}, fileExists: () => false, getuid: () => 1000 },
+      puppeteerInstance: mocked.puppeteer,
+    });
+
+    expect(mocked.launchArgsCalls).toHaveLength(2);
+    expect(mocked.launchArgsCalls[0]).not.toContain('--no-sandbox');
+    expect(mocked.launchArgsCalls[1]).toContain('--no-sandbox');
+    expect(result.warnings).toContain('sandbox_auto_retry_off');
+    expect(result.size).toBeGreaterThan(0);
+  });
+
+  it('does not retry when sandbox mode is forced on', async () => {
+    const outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pdf-on-'));
+    const mocked = createMockPuppeteer({ failOnLaunchCalls: [1] });
+
+    await expect(exportPDF('<h1>hello</h1>', {
+      outDir,
+      fileName: 'on.pdf',
+      sandbox: 'on',
+      sandboxRuntime: { env: {}, fileExists: () => false, getuid: () => 1000 },
+      puppeteerInstance: mocked.puppeteer,
+    })).rejects.toThrow('launch failed #1');
+
+    expect(mocked.launchArgsCalls).toHaveLength(1);
+  });
+
+  it('does not retry when auto mode already selected no-sandbox', async () => {
+    const outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pdf-auto-off-'));
+    const mocked = createMockPuppeteer({ failOnLaunchCalls: [1] });
+
+    await expect(exportPDF('<h1>hello</h1>', {
+      outDir,
+      fileName: 'auto-off.pdf',
+      sandbox: 'auto',
+      sandboxRuntime: { env: { CI: 'true' }, fileExists: () => false, getuid: () => 1000 },
+      puppeteerInstance: mocked.puppeteer,
+    })).rejects.toThrow('launch failed #1');
+
+    expect(mocked.launchArgsCalls).toHaveLength(1);
+    expect(mocked.launchArgsCalls[0]).toContain('--no-sandbox');
   });
 });
