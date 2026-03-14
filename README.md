@@ -1,5 +1,7 @@
 # Agent Reader — AI Agent 的文档美化引擎
 
+![Agent Reader Banner](./assets/banner.png)
+
 [![npm version](https://img.shields.io/npm/v/agent-reader.svg)](https://www.npmjs.com/package/agent-reader)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-green.svg)](https://nodejs.org)
