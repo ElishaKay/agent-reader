@@ -4,7 +4,14 @@ import open from 'open';
 import { execa } from 'execa';
 import { renderMarkdown } from '../core/renderer.js';
 import { createSlideshow } from '../core/slideshow.js';
-import { checkPandoc, checkPuppeteer, exportDOCX, exportDOCXFromHTML, exportPDF } from '../core/exporter.js';
+import {
+  checkPandoc,
+  checkPuppeteer,
+  exportDOCX,
+  exportDOCXFromHTML,
+  exportPDF,
+  resolveSandboxMode,
+} from '../core/exporter.js';
 import { openTarget } from '../core/opener.js';
 import { cleanOldOutputs, createOutputDir } from '../utils/output.js';
 import { createLogger } from '../utils/logger.js';
@@ -86,6 +93,10 @@ function dedupeWarnings(warnings) {
   return [...new Set((warnings || []).filter(Boolean))];
 }
 
+function resolveSandboxOption(options = {}) {
+  return resolveSandboxMode(options.sandbox, process.env);
+}
+
 async function buildPrintHtml(imageDir) {
   const absDir = path.resolve(imageDir);
   const entries = await fs.readdir(absDir, { withFileTypes: true });
@@ -135,9 +146,11 @@ async function maybeServeOutput(options, outputDir, targetPath, logger, jsonOnly
     return null;
   }
 
+  const sandbox = resolveSandboxOption(options);
   const serverHandle = await startStaticServer(outputDir, {
     host: '127.0.0.1',
     port: Number(options.port || 3000),
+    sandbox,
   });
 
   const rel = path.relative(outputDir, targetPath).split(path.sep).join('/');
@@ -222,6 +235,7 @@ export async function exportCommand(file, options) {
 
   try {
     const format = normalizeFormat(options.format);
+    const sandbox = resolveSandboxOption(options);
     const input = await resolveMarkdownInput(file, options, mode.logger);
     const outputDir = await createOutputDir(input.name, options.outDir);
     const warnings = [];
@@ -249,6 +263,7 @@ export async function exportCommand(file, options) {
         outDir: outputDir,
         fileName: `${input.name}.pdf`,
         htmlPath,
+        sandbox,
       });
       warnings.push(...pdf.warnings);
       targetPath = pdf.pdfPath;
@@ -322,6 +337,7 @@ export async function slidesCommand(dir, options) {
     await fs.writeFile(printHtmlPath, result.printHtml, 'utf8');
 
     const format = String(options.format || '').toLowerCase();
+    const sandbox = resolveSandboxOption(options);
     const dirName = path.basename(inputDir);
 
     if (format === 'pdf') {
@@ -331,6 +347,7 @@ export async function slidesCommand(dir, options) {
         outDir: outputDir,
         fileName: `${dirName}.pdf`,
         htmlPath: printHtmlPath,
+        sandbox,
       });
 
       const pdfWarnings = dedupeWarnings([...result.warnings, ...(pdf.warnings || [])]);
@@ -398,6 +415,7 @@ export async function openCommand(target, options) {
       throw new Error('missing target path');
     }
 
+    const sandbox = resolveSandboxOption(options);
     const preferences = await loadPreferences();
     const requestedMode = normalizeOpenMode(options.as || options.mode || 'auto', 'auto');
 
@@ -410,6 +428,7 @@ export async function openCommand(target, options) {
       pageSize: options.pageSize || 'A4',
       fetchRemote: options.fetchRemote !== false,
       returnContent: false,
+      sandbox,
     });
 
     const canServe = result.format === 'html' && result.path;
@@ -598,5 +617,6 @@ export function setupCommonCommandOptions(command) {
     .option('--inline-all', 'inline all assets to base64')
     .option('--no-fetch-remote', 'disable remote image fetching')
     .option('--serve', 'serve generated files via local HTTP server')
-    .option('--port <port>', 'port for --serve mode', '3000');
+    .option('--port <port>', 'port for --serve mode', '3000')
+    .option('--sandbox <mode>', 'Puppeteer sandbox mode: auto|on|off');
 }

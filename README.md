@@ -29,6 +29,24 @@ Agent Reader 解决这三个问题：**一条命令，输出即交付**。
 | 图片 → 幻灯片 | 全屏播放、键盘翻页、自动轮播、缩略图导航 |
 | 幻灯片 → PDF | 每张图片一页，适合存档分享 |
 
+## 幻灯片快速上手
+
+如果你有一组图片要现场展示，直接用这一条命令：
+
+```bash
+agent-reader slides ./my-images/
+```
+
+常用选项：
+
+```bash
+agent-reader slides ./my-images/ --auto 5
+agent-reader slides ./my-images/ --format pdf
+```
+
+支持格式：`png`、`jpg`、`jpeg`、`gif`、`svg`、`webp`。  
+图片按自然顺序排序（例如 `1`、`2`、`10`，不是 `1`、`10`、`2`）。
+
 ## 两种使用方式
 
 **CLI** — 开发者和 Agent 通过命令行调用
@@ -210,3 +228,49 @@ Claude Desktop 配置（`claude_desktop_config.json`）：
 | Node.js 18+ | 是 | 运行环境 |
 | Puppeteer | 是 | PDF 导出（安装时自动下载 Chromium） |
 | Pandoc | 否 | Word 导出更好看（没有会自动降级为纯 JS 方案） |
+
+## 云环境部署
+
+在 Docker/CI 中，Agent Reader 会自动检测环境并在需要时为 Puppeteer 关闭沙盒参数（`--no-sandbox` 等）。
+
+手动覆盖方式：
+
+```bash
+# auto | on | off
+AGENT_READER_SANDBOX=off agent-reader export report.md --format pdf
+```
+
+Docker 环境建议预装 Chromium 依赖（示例）：
+
+```bash
+apt-get update && apt-get install -y chromium-browser
+```
+
+## FAQ：没有 Pandoc 怎么办？
+
+- 不装 Pandoc 也能导出 DOCX，只是排版会使用基础模式
+- 装 Pandoc 后，代码块和复杂表格的效果更稳定
+
+常见安装命令：
+
+```bash
+# macOS
+brew install pandoc
+
+# Linux
+apt-get install pandoc
+
+# Windows
+winget install pandoc
+# or: choco install pandoc
+# or: scoop install pandoc
+```
+
+## Puppeteer 进阶安装
+
+如果你已经有可用浏览器，想减少安装体积：
+
+```bash
+PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true npm install -g agent-reader
+PUPPETEER_EXECUTABLE_PATH=/path/to/chrome agent-reader export report.md --format pdf
+```

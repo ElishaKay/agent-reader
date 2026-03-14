@@ -2,7 +2,7 @@ import http from 'node:http';
 import net from 'node:net';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { exportDOCXFromHTML, exportPDF } from '../core/exporter.js';
+import { exportDOCXFromHTML, exportPDF, resolveSandboxMode } from '../core/exporter.js';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -94,7 +94,7 @@ async function resolveExportSourcePath(req, rootDir, sourceParam) {
   throw createHttpError(400, 'missing source path');
 }
 
-async function handleExportRequest(req, res, rootDir, urlObject) {
+async function handleExportRequest(req, res, rootDir, urlObject, sandbox) {
   if (req.method !== 'GET') {
     sendJson(res, 405, { error: 'method not allowed' });
     return;
@@ -131,6 +131,7 @@ async function handleExportRequest(req, res, rootDir, urlObject) {
         fileName: `${sourceName}.pdf`,
         htmlPath: sourcePath,
         landscape: isLandscape,
+        sandbox,
       });
       outputPath = result.pdfPath;
       warnings = result.warnings || [];
@@ -140,6 +141,7 @@ async function handleExportRequest(req, res, rootDir, urlObject) {
         baseDir: sourceDir,
         outDir: sourceDir,
         fileName: `${sourceName}.docx`,
+        sandbox,
       });
       outputPath = result.docxPath;
       warnings = result.warnings || [];
@@ -190,14 +192,18 @@ async function isPortInUse(host, port) {
   });
 }
 
-export async function startStaticServer(rootDir, { host = '127.0.0.1', port = 3000 } = {}) {
+export async function startStaticServer(
+  rootDir,
+  { host = '127.0.0.1', port = 3000, sandbox } = {},
+) {
   const absoluteRoot = path.resolve(rootDir);
+  const resolvedSandbox = resolveSandboxMode(sandbox, process.env);
 
   const server = http.createServer(async (req, res) => {
     const urlObject = new URL(req.url || '/', `http://${host}:${port}`);
     try {
       if (urlObject.pathname === '/api/export') {
-        await handleExportRequest(req, res, absoluteRoot, urlObject);
+        await handleExportRequest(req, res, absoluteRoot, urlObject, resolvedSandbox);
         return;
       }
 

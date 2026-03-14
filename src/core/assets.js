@@ -3,6 +3,7 @@ import dns from 'node:dns/promises';
 import { promises as fs } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { assertWithinBase } from '../utils/pathGuard.js';
 
 const LOCAL_IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp']);
 const DEFAULT_MAX_INLINE_BYTES = 200 * 1024;
@@ -241,6 +242,13 @@ async function processLocalImage(src, {
   }
 
   const resolvedPath = isAbsoluteFile ? cleanSrc : path.resolve(baseDir, cleanSrc);
+  if (!isAbsoluteFile) {
+    const withinBase = await assertWithinBase(resolvedPath, baseDir);
+    if (!withinBase) {
+      warnings.push(`path traversal blocked: ${cleanSrc}`);
+      return cleanSrc;
+    }
+  }
 
   let fileBuffer;
   try {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { createOutputDir } from '../utils/output.js';
 import { normalizeOpenMode } from '../utils/preferences.js';
 import { renderMarkdown } from './renderer.js';
-import { exportDOCX, exportPDF } from './exporter.js';
+import { exportDOCX, exportPDF, resolveSandboxMode } from './exporter.js';
 import { createSlideshow } from './slideshow.js';
 
 const MARKDOWN_EXTENSIONS = new Set(['.md', '.markdown', '.mdown', '.mdx']);
@@ -94,7 +94,9 @@ export async function openTarget(targetPath, options = {}) {
     fetchRemote = true,
     returnContent = false,
     maxContentBytes = 50 * 1024 * 1024,
+    sandbox,
   } = options;
+  const resolvedSandbox = resolveSandboxMode(sandbox, process.env);
 
   const requestedMode = normalizeOpenMode(mode, 'auto');
   const preferredMode = requestedMode === 'auto'
@@ -258,6 +260,7 @@ export async function openTarget(targetPath, options = {}) {
       outDir: outputDir,
       fileName: `${name}.pdf`,
       htmlPath,
+      sandbox: resolvedSandbox,
     });
     warnings.push(...pdf.warnings);
 

@@ -62,6 +62,21 @@ describe('processAssets', () => {
     expect(result.warnings.some((item) => item.includes('without baseDir'))).toBe(true);
   });
 
+  it('blocks local path traversal for relative image source', async () => {
+    const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), 'assets-traversal-'));
+    const baseDir = path.join(rootDir, 'base', 'nested');
+    await fs.mkdir(baseDir, { recursive: true });
+    await fs.writeFile(path.join(rootDir, 'outside.png'), Buffer.alloc(1024, 1));
+    const result = await processAssets('<img src="../../outside.png">', {
+      baseDir,
+      inlineAll: false,
+      fetchRemote: false,
+      outDir: baseDir,
+    });
+
+    expect(result.warnings.some((item) => item.includes('path traversal blocked'))).toBe(true);
+  });
+
   it('blocks SSRF for internal IP remote image', async () => {
     const result = await processAssets('<img src="http://127.0.0.1:65535/test.png">', {
       inlineAll: false,

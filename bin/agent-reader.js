@@ -16,7 +16,7 @@ const program = new Command();
 program
   .name('agent-reader')
   .description('AI Agent output beautifier and slideshow generator')
-  .version('0.1.0');
+  .version('1.1.0');
 
 setupCommonCommandOptions(
   program
