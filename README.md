@@ -12,15 +12,7 @@
 
 AI Agent 擅长生成内容，但输出的 Markdown 对普通人不友好。Agent Reader 一键把 Markdown 变成漂亮网页、Word、PDF，还能把图片做成全屏幻灯片。
 
-**专为 AI Agent 时代打造的格式化引擎 — 一条命令，输出即交付。**
-
-## 为什么需要它
-
-- 🤖 AI Agent 输出的 `.md` 文件，非技术用户看不懂
-- 📋 手动复制到 Word 排版，格式全乱
-- 🖼️ 图片散落在文件夹里，没法像 PPT 一样展示
-
-Agent Reader 解决这三个问题：**一条命令，输出即交付**。
+**专为 AI Agent 时代打造的格式化引擎 — Agent 调用一次，输出即交付。**
 
 ## 核心能力
 
@@ -32,136 +24,7 @@ Agent Reader 解决这三个问题：**一条命令，输出即交付**。
 | 🎞️ 图片 → 幻灯片 | 全屏播放、键盘翻页、自动轮播、缩略图导航 |
 | 📦 幻灯片 → PDF | 每张图片一页，适合存档分享 |
 
-## 🎬 幻灯片快速上手
-
-如果你有一组图片要现场展示，直接用这一条命令：
-
-```bash
-agent-reader slides ./my-images/
-```
-
-常用选项：
-
-```bash
-agent-reader slides ./my-images/ --auto 5
-agent-reader slides ./my-images/ --format pdf
-```
-
-支持格式：`png`、`jpg`、`jpeg`、`gif`、`svg`、`webp`。  
-图片按自然顺序排序（例如 `1`、`2`、`10`，不是 `1`、`10`、`2`）。
-
-## 🔌 两种使用方式
-
-- **CLI** — 开发者和 Agent 通过命令行调用
-- **MCP Server** — AI Agent（Claude / OpenClaw 等）通过 MCP 协议直接调用
-
-## 📦 安装
-
-### 前提条件
-
-电脑上需要 Node.js 18+。终端输入 `node -v` 检查，没有去 https://nodejs.org 下载。
-
-### 安装步骤
-
-```bash
-npm install -g agent-reader
-```
-
-验证：`agent-reader doctor`，全是 ✓ 就装好了。
-
-> 开发模式：clone 仓库后 `npm install && npm link`
-
-## 🐣 小白模式（推荐）
-
-只需记住一个命令：
-
-```bash
-agent-reader open 文件路径
-```
-
-系统按你的偏好自动处理。第一次用先设置偏好：
-
-```bash
-# 默认用网页打开（推荐）
-agent-reader setup --default-open web
-
-# 或者默认生成 Word
-agent-reader setup --default-open word
-```
-
-可选值：`web`、`word`、`pdf`、`ppt`。
-
-临时指定格式：
-
-```bash
-agent-reader open 报告.md --as word
-agent-reader open 报告.md --as pdf
-agent-reader open ./图片文件夹/ --as ppt --auto 5
-```
-
-## 🛠️ 日常使用
-
-### 预览 Markdown（自动打开浏览器）
-
-```bash
-agent-reader render 你的文件.md
-```
-
-打开后左侧有可点击目录，右上角有"导出 Word"和"导出 PDF"按钮，直接点击即可下载。
-
-### 换主题
-
-```bash
-agent-reader render 你的文件.md --theme light   # 亮色（默认）
-agent-reader render 你的文件.md --theme dark    # 暗色
-```
-
-### 导出 Word
-
-```bash
-agent-reader export 你的文件.md --format docx
-```
-
-### 导出 PDF
-
-```bash
-agent-reader export 你的文件.md --format pdf
-```
-
-### 图片幻灯片
-
-```bash
-agent-reader slides ./图片文件夹/           # 手动翻页
-agent-reader slides ./图片文件夹/ --auto 5  # 每 5 秒自动切换
-```
-
-支持键盘左右键、全屏、缩略图导航、目录跳转。
-
-### 幻灯片导出 PDF
-
-```bash
-agent-reader slides ./图片文件夹/ --format pdf
-```
-
-每张图片一页，适合打印或分享。
-
-### 指定输出位置
-
-```bash
-agent-reader render 你的文件.md --out-dir ~/Desktop
-```
-
-### 清理临时文件
-
-```bash
-agent-reader clean
-```
-
-### 检查环境
-
-```bash
-agent-reader doctor
-```
+---
 
 ## 🦞 OpenClaw 快速接入
 
@@ -193,33 +56,15 @@ agent-reader doctor
 | "幻灯片导出 PDF" | `export_slideshow` | 每张图一页 PDF |
 | "打开这个文件" | `open_file` | 按偏好自动处理 |
 
-### Skill 文档
-
-完整的工具参数、输入输出示例、错误处理说明见 [`SKILL.md`](./SKILL.md)。
-
-OpenClaw 专用 schema 见 [`openclaw-skill/`](./openclaw-skill/)。
+完整工具参数、输入输出示例、错误处理说明见 [`SKILL.md`](./SKILL.md)，OpenClaw 专用 schema 见 [`openclaw-skill/`](./openclaw-skill/)。
 
 ---
 
-## 🤖 给 AI Agent 用
+## 🤖 给其他 AI Agent 用
 
-### CLI Agent 模式
+### MCP Server
 
-加 `--profile agent`，输出纯 JSON：
-
-```bash
-agent-reader render report.md --profile agent
-# {"path":"...","format":"html","size":12345,"warnings":[]}
-
-agent-reader export report.md --format docx --profile agent
-# {"path":"...","format":"docx","size":8765,"warnings":[]}
-```
-
-### 🔧 MCP Server
-
-兼容 Claude Desktop、OpenClaw、Cline 等所有支持 MCP 协议的 AI Agent 框架。Agent 调用一次即学会"输出排版技能"。
-
-启动：`npm run mcp`
+兼容 Claude Desktop、Cline 等所有支持 MCP 协议的 AI Agent 框架。
 
 Claude Desktop 配置（`claude_desktop_config.json`）：
 
@@ -234,7 +79,7 @@ Claude Desktop 配置（`claude_desktop_config.json`）：
 }
 ```
 
-提供 7 个工具：
+提供 7 个 MCP 工具：
 
 | 工具 | 功能 |
 |------|------|
@@ -248,12 +93,73 @@ Claude Desktop 配置（`claude_desktop_config.json`）：
 
 所有工具支持 `return_content` 参数，可直接返回文件内容（适合沙箱/Docker 环境）。
 
+### CLI Agent 模式
+
+加 `--profile agent`，输出纯 JSON：
+
+```bash
+agent-reader render report.md --profile agent
+# {"path":"...","format":"html","size":12345,"warnings":[]}
+
+agent-reader export report.md --format docx --profile agent
+# {"path":"...","format":"docx","size":8765,"warnings":[]}
+```
+
+---
+
 ## 💡 适用场景
 
 - 🏢 AI Agent 生成报告/方案 → 直接交付给客户看
 - 📄 Claude / GPT 输出的长文档 → 不用手动复制到 Word 调格式
 - 🎨 AI 生图工具（Nano Banana 等）批量出图 → 一键做成幻灯片展示
 - ⚙️ 团队内部 AI 工作流 → MCP 接入后 Agent 自动输出专业文档
+
+---
+
+## 📦 安装
+
+```bash
+npm install -g agent-reader
+```
+
+验证：`agent-reader doctor`，全是 ✓ 就装好了。
+
+需要 Node.js 18+，终端输入 `node -v` 检查，没有去 https://nodejs.org 下载。
+
+> 开发模式：clone 仓库后 `npm install && npm link`
+
+---
+
+## 🛠️ 手动使用（可选）
+
+> 以下是人工操作 CLI 的方式。大多数情况下 Agent 会自动调用，你不需要手动敲命令。
+
+### 🐣 小白模式
+
+只需记住一个命令：`agent-reader open 文件路径`
+
+```bash
+agent-reader setup --default-open web    # 设置默认网页打开
+agent-reader open 报告.md               # 按偏好自动处理
+agent-reader open 报告.md --as word     # 临时指定 Word
+agent-reader open ./图片文件夹/ --as ppt --auto 5
+```
+
+### 常用命令
+
+```bash
+agent-reader render 你的文件.md              # 预览网页
+agent-reader render 你的文件.md --theme dark # 暗色主题
+agent-reader export 你的文件.md --format docx # 导出 Word
+agent-reader export 你的文件.md --format pdf  # 导出 PDF
+agent-reader slides ./图片文件夹/             # 幻灯片
+agent-reader slides ./图片文件夹/ --auto 5    # 自动轮播
+agent-reader slides ./图片文件夹/ --format pdf # 幻灯片导出 PDF
+agent-reader clean                            # 清理临时文件
+agent-reader doctor                           # 检查环境
+```
+
+---
 
 ## ✨ 技术亮点
 
@@ -273,45 +179,28 @@ Claude Desktop 配置（`claude_desktop_config.json`）：
 
 ## ☁️ 云环境部署
 
-在 Docker/CI 中，Agent Reader 会自动检测环境并在需要时为 Puppeteer 关闭沙盒参数（`--no-sandbox` 等）。
-在部分非标准云环境里，`auto` 模式首次失败时也会自动重试一次 `no-sandbox`，减少手动排障。
-
-手动覆盖方式：
+在 Docker/CI 中，Agent Reader 会自动检测环境并在需要时为 Puppeteer 关闭沙盒参数。`auto` 模式首次失败时也会自动重试 `no-sandbox`。
 
 ```bash
-# auto | on | off
+# 手动覆盖：auto | on | off
 AGENT_READER_SANDBOX=off agent-reader export report.md --format pdf
 ```
 
-Docker 环境建议预装 Chromium 依赖（示例）：
+## ❓ FAQ
+
+### 没有 Pandoc 怎么办？
+
+不装也能导出 DOCX，只是排版简单一些。装了效果更好：
 
 ```bash
-apt-get update && apt-get install -y chromium-browser
+brew install pandoc        # macOS
+apt-get install pandoc     # Linux
+winget install pandoc      # Windows
 ```
 
-## ❓ FAQ：没有 Pandoc 怎么办？
+### Puppeteer 太重？
 
-- 不装 Pandoc 也能导出 DOCX，只是排版会使用基础模式
-- 装 Pandoc 后，代码块和复杂表格的效果更稳定
-
-常见安装命令：
-
-```bash
-# macOS
-brew install pandoc
-
-# Linux
-apt-get install pandoc
-
-# Windows
-winget install pandoc
-# or: choco install pandoc
-# or: scoop install pandoc
-```
-
-## 🧩 Puppeteer 进阶安装
-
-如果你已经有可用浏览器，想减少安装体积：
+可以跳过 Chromium 下载，用系统浏览器：
 
 ```bash
 PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true npm install -g agent-reader
