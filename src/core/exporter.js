@@ -723,13 +723,23 @@ export async function exportPDF(html, options = {}) {
 
     if (htmlPath) {
       await page.goto(pathToFileURL(path.resolve(htmlPath)).toString(), {
-        waitUntil: 'networkidle0',
+        waitUntil: 'domcontentloaded',
       });
     } else {
       await page.setContent(html, {
-        waitUntil: 'networkidle0',
+        waitUntil: 'domcontentloaded',
       });
     }
+
+    // Wait for images and fonts to finish loading before generating PDF
+    await page.evaluate(() =>
+      Promise.all([
+        document.fonts?.ready,
+        ...Array.from(document.images).map((img) =>
+          img.complete ? Promise.resolve() : new Promise((r) => { img.onload = r; img.onerror = r; }),
+        ),
+      ]),
+    );
 
     await page.addStyleTag({
       content: `

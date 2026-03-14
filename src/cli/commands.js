@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import open from 'open';
 import { execa } from 'execa';
 import { renderMarkdown } from '../core/renderer.js';
@@ -49,6 +50,9 @@ function normalizeMode(options) {
 }
 
 async function readAllFromStdin() {
+  if (process.stdin.isTTY) {
+    throw new Error('stdin is a terminal — pipe content or use a file path instead (e.g. echo "# hi" | agent-reader render --stdin)');
+  }
   const chunks = [];
   for await (const chunk of process.stdin) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
@@ -591,7 +595,9 @@ export async function cleanCommand(options) {
 }
 
 export async function mcpStubCommand() {
-  const result = await execa('node', ['src/mcp/server.js'], { stdio: 'inherit' });
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const serverPath = path.resolve(__dirname, '..', 'mcp', 'server.js');
+  const result = await execa('node', [serverPath], { stdio: 'inherit' });
   return result;
 }
 

@@ -4,6 +4,7 @@ import {
   cleanCommand,
   doctorCommand,
   exportCommand,
+  mcpStubCommand,
   openCommand,
   renderCommand,
   runCommandSafely,
@@ -16,7 +17,7 @@ const program = new Command();
 program
   .name('agent-reader')
   .description('AI Agent output beautifier and slideshow generator')
-  .version('1.1.0');
+  .version('1.1.1');
 
 setupCommonCommandOptions(
   program
@@ -79,5 +80,10 @@ program
   .option('--json', 'json output')
   .option('--days <days>', 'max age in days', '7')
   .action((options) => runCommandSafely(() => cleanCommand(options)));
+
+program
+  .command('mcp')
+  .description('Start MCP server on stdio')
+  .action(() => runCommandSafely(() => mcpStubCommand()));
 
 await program.parseAsync(process.argv);
