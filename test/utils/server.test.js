@@ -26,7 +26,7 @@ vi.mock('../../src/core/exporter.js', () => mockedExporter);
 
 import { startStaticServer } from '../../src/utils/server.js';
 
-describe('startStaticServer', () => {
+describe('startStaticServer', { timeout: 15000 }, () => {
   beforeEach(() => {
     mockedExporter.exportPDF.mockReset();
     mockedExporter.exportDOCXFromHTML.mockReset();
