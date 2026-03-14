@@ -1,10 +1,9 @@
 {
   "name": "agent-reader",
   "version": "1.0.0",
-  "description": "",
+  "description": "AI Agent 的文档美化引擎 — 一键把 Markdown 变成漂亮网页、Word、PDF 和幻灯片",
   "main": "index.js",
   "directories": {
-    "doc": "docs",
     "test": "test"
   },
   "scripts": {
@@ -12,9 +11,18 @@
     "test:watch": "vitest",
     "mcp": "node src/mcp/server.js"
   },
-  "keywords": [],
+  "keywords": [
+    "markdown",
+    "ai-agent",
+    "document",
+    "pdf",
+    "docx",
+    "slideshow",
+    "mcp",
+    "renderer"
+  ],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "agent-reader": "./bin/agent-reader.js"

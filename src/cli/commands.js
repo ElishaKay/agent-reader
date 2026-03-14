@@ -174,7 +174,11 @@ export async function renderCommand(file, options) {
     const outPath = path.join(outputDir, `${input.name}.html`);
     await fs.writeFile(outPath, rendered.html, 'utf8');
 
-    const serve = await maybeServeOutput(options, outputDir, outPath, mode.logger, mode.jsonOnly);
+    // Human mode: auto-serve so export buttons work in browser (file:// can't call API)
+    // Agent mode: only serve if explicitly requested with --serve
+    const shouldServe = options.serve || (mode.autoOpen && !mode.jsonOnly);
+    const serveOptions = shouldServe ? { ...options, serve: true } : options;
+    const serve = await maybeServeOutput(serveOptions, outputDir, outPath, mode.logger, mode.jsonOnly);
 
     if (!serve) {
       await maybeOpenPath(outPath, mode.autoOpen);

@@ -1,121 +1,135 @@
-# Agent Reader — 把 Markdown 变成好看的文档
+# Agent Reader — AI Agent 的文档美化引擎
 
-AI Agent 生成的 Markdown 文件，普通人看着头疼。这个工具帮你一键转成漂亮网页、Word、PDF，还能把图片做成幻灯片播放。文档页和幻灯片都内置目录导航，能快速跳转任意章节/页。
+[![npm version](https://img.shields.io/npm/v/agent-reader.svg)](https://www.npmjs.com/package/agent-reader)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+[![Node.js](https://img.shields.io/badge/Node.js-18%2B-green.svg)](https://nodejs.org)
+[![MCP](https://img.shields.io/badge/MCP-Compatible-purple.svg)](https://modelcontextprotocol.io)
 
-## 安装（只需要做一次）
+AI Agent 擅长生成内容，但输出的 Markdown 对普通人不友好。Agent Reader 一键把 Markdown 变成漂亮网页、Word、PDF，还能把图片做成全屏幻灯片。
+
+**专为 AI Agent 时代打造的格式化引擎 — 一条命令，输出即交付。**
+
+## 为什么需要它
+
+- AI Agent 输出的 `.md` 文件，非技术用户看不懂
+- 手动复制到 Word 排版，格式全乱
+- 图片散落在文件夹里，没法像 PPT 一样展示
+
+Agent Reader 解决这三个问题：**一条命令，输出即交付**。
+
+## 核心能力
+
+| 能力 | 说明 |
+|------|------|
+| Markdown → 网页 | 带侧边目录导航、代码高亮、表格美化，可一键导出 Word/PDF |
+| Markdown → Word | 智能表格列宽、标题层级、引用块样式，打印友好 |
+| Markdown → PDF | 浏览器引擎打印，和网页视觉一致 |
+| 图片 → 幻灯片 | 全屏播放、键盘翻页、自动轮播、缩略图导航 |
+| 幻灯片 → PDF | 每张图片一页，适合存档分享 |
+
+## 两种使用方式
+
+**CLI** — 开发者和 Agent 通过命令行调用
+**MCP Server** — AI Agent（Claude / OpenClaw 等）通过 MCP 协议直接调用
+
+## 安装
 
 ### 前提条件
 
-电脑上需要有 Node.js（18 或更高版本）。打开终端，输入 `node -v` 看看有没有。没有的话去 https://nodejs.org 下载安装。
+电脑上需要 Node.js 18+。终端输入 `node -v` 检查，没有去 https://nodejs.org 下载。
 
 ### 安装步骤
 
-打开终端（Mac 上按 `Cmd + 空格`，输入"终端"，回车），然后逐行复制粘贴：
-
 ```bash
-# 1. 进入项目目录
-cd /Users/clare/Desktop/Claude/agent-reader
-
-# 2. 安装依赖
-npm install
-
-# 3. 让 agent-reader 命令全局可用
-npm link
+npm install -g agent-reader
 ```
 
-装完后输入 `agent-reader doctor` 验证一下，看到全是 ✓ 就说明装好了。
+验证：`agent-reader doctor`，全是 ✓ 就装好了。
+
+> 开发模式：clone 仓库后 `npm install && npm link`
 
 ## 小白模式（推荐）
 
-你只需要记住两句话：
+只需记住一个命令：
 
-1. 第一次设置偏好（网页 / Word / PDF / PPT 展示）
-```bash
-agent-reader setup --default-open web
-```
-
-可选值：`web`、`word`、`pdf`、`ppt`。
-
-2. 以后直接说“帮我打开它”对应的命令就是：
 ```bash
 agent-reader open 文件路径
 ```
 
-系统会自动按你的偏好打开，不用再记 `render/export/slides`。
+系统按你的偏好自动处理。第一次用先设置偏好：
 
-如果临时指定格式：
 ```bash
-agent-reader open 文件路径 --as word
-agent-reader open 文件路径 --as pdf
-agent-reader open 图片目录 --as ppt --auto 5
+# 默认用网页打开（推荐）
+agent-reader setup --default-open web
+
+# 或者默认生成 Word
+agent-reader setup --default-open word
 ```
 
-## 日常使用（进阶）
+可选值：`web`、`word`、`pdf`、`ppt`。
 
-### 看 Markdown 文档（自动弹出浏览器）
+临时指定格式：
+
+```bash
+agent-reader open 报告.md --as word
+agent-reader open 报告.md --as pdf
+agent-reader open ./图片文件夹/ --as ppt --auto 5
+```
+
+## 日常使用
+
+### 预览 Markdown（自动打开浏览器）
 
 ```bash
 agent-reader render 你的文件.md
 ```
 
-默认会在左侧生成可点击目录，方便快速切换到任意部分。
-
-比如：
-```bash
-agent-reader render "/Users/clare/Desktop/抖音热点创作/【总控】抖音爆款歌曲创作全流程_2.0.md"
-```
+打开后左侧有可点击目录，右上角有"导出 Word"和"导出 PDF"按钮，直接点击即可下载。
 
 ### 换主题
 
 ```bash
-# 亮色（默认）
-agent-reader render 你的文件.md --theme light
-
-# 暗色（适合晚上看）
-agent-reader render 你的文件.md --theme dark
-
-# 打印友好（没有背景色，省墨）
-agent-reader render 你的文件.md --theme print
+agent-reader render 你的文件.md --theme light   # 亮色（默认）
+agent-reader render 你的文件.md --theme dark    # 暗色
+agent-reader render 你的文件.md --theme print   # 打印友好
 ```
 
-### 导出 Word（可以发给别人）
+### 导出 Word
 
 ```bash
 agent-reader export 你的文件.md --format docx
 ```
 
-### 导出 PDF（适合存档）
+### 导出 PDF
 
 ```bash
 agent-reader export 你的文件.md --format pdf
 ```
 
-### 图片做成幻灯片
-
-把一堆图片放在一个文件夹里，然后：
+### 图片幻灯片
 
 ```bash
-# 手动翻页
-agent-reader slides ./图片文件夹/
-
-# 每 5 秒自动切换
-agent-reader slides ./图片文件夹/ --auto 5
+agent-reader slides ./图片文件夹/           # 手动翻页
+agent-reader slides ./图片文件夹/ --auto 5  # 每 5 秒自动切换
 ```
 
-打开后可以用键盘左右键翻页，也可以点全屏按钮。
-如果图片很多，可以点右上角“目录”按钮，从目录里直接跳到任意一页。
+支持键盘左右键、全屏、缩略图导航、目录跳转。
+
+### 幻灯片导出 PDF
+
+```bash
+agent-reader slides ./图片文件夹/ --format pdf
+```
+
+每张图片一页，适合打印或分享。
 
 ### 指定输出位置
-
-默认文件存在系统临时目录。想存到指定位置：
 
 ```bash
 agent-reader render 你的文件.md --out-dir ~/Desktop
 ```
 
 ### 清理临时文件
-
-用久了临时目录会积累文件，清理一下：
 
 ```bash
 agent-reader clean
@@ -127,26 +141,25 @@ agent-reader clean
 agent-reader doctor
 ```
 
-会告诉你 Node.js、Pandoc、Puppeteer 是否正常。
-
-## 给 AI Agent 用（开发者）
+## 给 AI Agent 用
 
 ### CLI Agent 模式
 
-Agent 调用时加 `--profile agent`，输出变成纯 JSON，方便程序解析：
+加 `--profile agent`，输出纯 JSON：
 
 ```bash
-agent-reader render report.md --profile agent --json
-# 输出: {"path":"...","format":"html","size":12345,"warnings":[]}
+agent-reader render report.md --profile agent
+# {"path":"...","format":"html","size":12345,"warnings":[]}
+
+agent-reader export report.md --format docx --profile agent
+# {"path":"...","format":"docx","size":8765,"warnings":[]}
 ```
 
 ### MCP Server
 
-启动：
+兼容 Claude Desktop、OpenClaw、Cline 等所有支持 MCP 协议的 AI Agent 框架。Agent 调用一次即学会"输出排版技能"。
 
-```bash
-npm run mcp
-```
+启动：`npm run mcp`
 
 Claude Desktop 配置（`claude_desktop_config.json`）：
 
@@ -155,21 +168,44 @@ Claude Desktop 配置（`claude_desktop_config.json`）：
   "mcpServers": {
     "agent-reader": {
       "command": "node",
-      "args": ["/Users/clare/Desktop/Claude/agent-reader/src/mcp/server.js"]
+      "args": ["/path/to/agent-reader/src/mcp/server.js"]
     }
   }
 }
 ```
 
-提供三个工具：
-- `render_markdown` — Markdown 转网页
-- `export_document` — 导出 PDF/Word
-- `create_slideshow` — 图片幻灯片
-- `open_file` — 一句话打开（按偏好自动选择 web/word/pdf/ppt）
-- `configure_user_preferences` — 设置默认偏好
-- `get_user_preferences` — 读取当前偏好
+提供 6 个工具：
+
+| 工具 | 功能 |
+|------|------|
+| `render_markdown` | Markdown → 网页预览 |
+| `export_document` | Markdown → PDF / Word |
+| `create_slideshow` | 图片目录 → 幻灯片 |
+| `open_file` | 智能打开（按偏好自动选格式） |
+| `configure_user_preferences` | 设置默认偏好 |
+| `get_user_preferences` | 读取当前偏好 |
+
+所有工具支持 `return_content` 参数，可直接返回文件内容（适合沙箱/Docker 环境）。
+
+## 适用场景
+
+- AI Agent 生成报告/方案 → 直接交付给客户看
+- Claude / GPT 输出的长文档 → 不用手动复制到 Word 调格式
+- AI 生图工具（Nano Banana 等）批量出图 → 一键做成幻灯片展示
+- 团队内部 AI 工作流 → MCP 接入后 Agent 自动输出专业文档
+
+## 技术亮点
+
+- **统一视觉源**：HTML 是 PDF 的视觉基线（Puppeteer 打印），DOCX 保证结构一致
+- **智能表格列宽**：根据内容长度自动计算比例，中文不会被挤压断行
+- **安全默认**：HTML sanitize 防 XSS、CSP 策略、SSRF 防护（禁止内网 IP）
+- **零配置可用**：Pandoc 缺失自动降级、端口冲突自动递增、临时文件自动隔离
+- **双模式输出**：human 模式自动打开 + 本地服务；agent 模式纯 JSON 输出
 
 ## 依赖说明
 
-- Pandoc：Word 导出更好看（可选，没有也能用，会自动降级）
-- Puppeteer：PDF 导出需要（安装时自动下载）
+| 依赖 | 必需？ | 用途 |
+|------|--------|------|
+| Node.js 18+ | 是 | 运行环境 |
+| Puppeteer | 是 | PDF 导出（安装时自动下载 Chromium） |
+| Pandoc | 否 | Word 导出更好看（没有会自动降级为纯 JS 方案） |
