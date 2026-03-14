@@ -106,4 +106,15 @@ describe('renderMarkdown', () => {
     expect(result.html).toContain('btn-export-word');
     expect(result.html).toContain('btn-export-pdf');
   });
+
+  it('returns a friendly message when custom theme file is missing', async () => {
+    const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), 'agent-reader-test-'));
+    const missingThemePath = path.join(outputDir, 'missing-theme.css');
+
+    await expect(renderMarkdown('# Title', {
+      theme: missingThemePath,
+      inlineAll: true,
+      fetchRemote: false,
+    })).rejects.toThrow('theme not found');
+  });
 });

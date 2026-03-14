@@ -63,6 +63,10 @@ function maybeTooLargePayload(textOrBase64) {
   return byteLengthOfString(textOrBase64) > MAX_CONTENT_BYTES;
 }
 
+function uniqueWarnings(warnings = []) {
+  return [...new Set(warnings)];
+}
+
 async function saveHtmlResult(html, outputDir, name = 'output') {
   const htmlPath = path.join(outputDir, `${name}.html`);
   await fs.writeFile(htmlPath, html, 'utf8');
@@ -72,7 +76,7 @@ async function saveHtmlResult(html, outputDir, name = 'output') {
 
 const server = new McpServer({
   name: 'agent-reader',
-  version: '1.1.3',
+  version: '1.1.4',
 });
 
 server.registerTool(
@@ -249,6 +253,110 @@ server.registerTool(
       });
     } catch (error) {
       return toErrorResult(error, 'slideshow_failed');
+    }
+  },
+);
+
+server.registerTool(
+  'export_slideshow',
+  MCP_TOOL_SCHEMAS.export_slideshow,
+  async ({
+    image_dir,
+    format = 'pdf',
+    auto_play,
+    return_content,
+  }) => {
+    try {
+      const outputDir = await createOutputDir('export-slideshow');
+      const wantsContent = Boolean(return_content);
+      const targetFormat = format === 'html' ? 'html' : 'pdf';
+      const slideshow = await createSlideshow(image_dir, {
+        autoPlay: auto_play,
+        inlineAll: wantsContent || targetFormat === 'pdf',
+        outDir: outputDir,
+      });
+      const warnings = [...(slideshow.warnings || [])];
+
+      if (targetFormat === 'html') {
+        const htmlPath = path.join(outputDir, 'slideshow.html');
+        await fs.writeFile(htmlPath, slideshow.html, 'utf8');
+        const fileSize = (await fs.stat(htmlPath)).size;
+
+        if (wantsContent) {
+          if (!maybeTooLargePayload(slideshow.html)) {
+            return toTextResult({
+              content_data: slideshow.html,
+              format: 'html',
+              size: byteLengthOfString(slideshow.html),
+              warnings: uniqueWarnings(warnings),
+              image_count: slideshow.imageCount,
+            });
+          }
+
+          return toTextResult({
+            file_path: htmlPath,
+            format: 'html',
+            size: fileSize,
+            warnings: uniqueWarnings([...warnings, 'content_too_large']),
+            image_count: slideshow.imageCount,
+          });
+        }
+
+        return toTextResult({
+          file_path: htmlPath,
+          format: 'html',
+          size: fileSize,
+          warnings: uniqueWarnings(warnings),
+          image_count: slideshow.imageCount,
+        });
+      }
+
+      const dirName = path.basename(path.resolve(image_dir));
+      const printHtmlPath = path.join(outputDir, '_print.html');
+      await fs.writeFile(printHtmlPath, slideshow.printHtml, 'utf8');
+
+      const pdf = await exportPDF(slideshow.printHtml, {
+        pageSize: 'A4',
+        landscape: true,
+        outDir: outputDir,
+        fileName: `${dirName}.pdf`,
+        htmlPath: printHtmlPath,
+        sandbox: MCP_SANDBOX_MODE,
+      });
+      warnings.push(...(pdf.warnings || []));
+
+      if (wantsContent) {
+        const fileBuffer = await fs.readFile(pdf.pdfPath);
+        const fileSize = fileBuffer.byteLength;
+        const base64 = fileBuffer.toString('base64');
+        if (!maybeTooLargePayload(base64)) {
+          return toTextResult({
+            content_data: base64,
+            format: 'pdf',
+            size: fileSize,
+            warnings: uniqueWarnings(warnings),
+            image_count: slideshow.imageCount,
+          });
+        }
+
+        return toTextResult({
+          file_path: pdf.pdfPath,
+          format: 'pdf',
+          size: fileSize,
+          warnings: uniqueWarnings([...warnings, 'content_too_large']),
+          image_count: slideshow.imageCount,
+        });
+      }
+
+      return toTextResult({
+        file_path: pdf.pdfPath,
+        format: 'pdf',
+        size: pdf.size,
+        warnings: uniqueWarnings(warnings),
+        image_count: slideshow.imageCount,
+      });
+    } catch (error) {
+      return toErrorResult(error, 'slideshow_export_failed');
     }
   },
 );

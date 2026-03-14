@@ -193,13 +193,14 @@ Claude Desktop 配置（`claude_desktop_config.json`）：
 }
 ```
 
-提供 6 个工具：
+提供 7 个工具：
 
 | 工具 | 功能 |
 |------|------|
 | `render_markdown` | Markdown → 网页预览 |
 | `export_document` | Markdown → PDF / Word |
 | `create_slideshow` | 图片目录 → 幻灯片 |
+| `export_slideshow` | 图片目录 → 幻灯片 HTML / PDF |
 | `open_file` | 智能打开（按偏好自动选格式） |
 | `configure_user_preferences` | 设置默认偏好 |
 | `get_user_preferences` | 读取当前偏好 |
@@ -226,7 +227,7 @@ Claude Desktop 配置（`claude_desktop_config.json`）：
 | 依赖 | 必需？ | 用途 |
 |------|--------|------|
 | Node.js 18+ | 是 | 运行环境 |
-| Puppeteer | 是 | PDF 导出（安装时自动下载 Chromium） |
+| Puppeteer | 否（按需） | PDF 导出（可选依赖；未安装时仅影响 PDF） |
 | Pandoc | 否 | Word 导出更好看（没有会自动降级为纯 JS 方案） |
 
 ## 云环境部署

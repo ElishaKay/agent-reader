@@ -9,7 +9,7 @@ description: 把 Markdown 渲染成漂亮网页、导出 Word/PDF、图片做幻
 
 - Markdown 渲染为可阅读网页（目录、代码高亮、表格样式）
 - 导出 PDF / DOCX 文档
-- 图片目录生成幻灯片并支持导出 PDF
+- 图片目录生成幻灯片并支持直接导出 PDF
 
 ## 触发条件
 
@@ -31,7 +31,16 @@ agent-reader slides ./images --auto 5
 - `render_markdown`
 - `export_document`
 - `create_slideshow`
+- `export_slideshow`
 - `open_file`
+
+### MCP 参数速查
+
+- `render_markdown`: `content`(必填), `source_path`, `theme`, `return_content`
+- `export_document`: `content`(必填), `format`=`pdf|docx`(必填), `source_path`, `return_content`
+- `create_slideshow`: `image_dir`(必填), `auto_play`, `return_content`
+- `export_slideshow`: `image_dir`(必填), `format`=`pdf|html`, `auto_play`, `return_content`
+- `open_file`: `file_path`(必填), `open_as`=`auto|web|word|pdf|ppt`, `theme`, `auto_play`, `return_content`
 
 ## 安装
 

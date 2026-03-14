@@ -29,6 +29,15 @@ export const MCP_TOOL_SCHEMAS = {
       return_content: z.boolean().optional().describe('Return inline HTML content directly'),
     },
   },
+  export_slideshow: {
+    description: 'Export slideshow from an image directory into HTML or PDF',
+    inputSchema: {
+      image_dir: z.string().describe('Absolute or relative image directory path'),
+      format: z.enum(['html', 'pdf']).optional().describe('Export format, default pdf'),
+      auto_play: z.number().optional().describe('Autoplay interval in seconds'),
+      return_content: z.boolean().optional().describe('Return file content directly'),
+    },
+  },
   open_file: {
     description: 'Open a local file/path using user preference or explicit mode: web/word/pdf/ppt',
     inputSchema: {

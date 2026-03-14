@@ -173,12 +173,20 @@ async function loadStyles(theme) {
       : path.resolve(themeName);
 
   const highlightCssPath = themeName === 'dark' ? HIGHLIGHT_CSS_DARK : HIGHLIGHT_CSS_LIGHT;
+  const customThemePromise = customThemePath
+    ? fs.readFile(customThemePath, 'utf8').catch((error) => {
+      if (error && error.code === 'ENOENT') {
+        throw new Error(`theme not found: ${themeName}. Use "light", "dark", or a valid CSS file path.`);
+      }
+      throw error;
+    })
+    : Promise.resolve('');
 
   const [builtInTheme, githubCss, highlightCss, customTheme = ''] = await Promise.all([
     fs.readFile(builtInThemePath, 'utf8'),
     fs.readFile(GITHUB_MARKDOWN_CSS_PATH, 'utf8'),
     fs.readFile(highlightCssPath, 'utf8'),
-    customThemePath ? fs.readFile(customThemePath, 'utf8') : Promise.resolve(''),
+    customThemePromise,
   ]);
 
   const mergedCss = `${githubCss}\n${highlightCss}\n${builtInTheme}\n${TOC_BASE_CSS}\n${customTheme}`;

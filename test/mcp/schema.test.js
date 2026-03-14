@@ -12,7 +12,7 @@ describe('openclaw schema consistency', () => {
   it('keeps core tool input schemas aligned with MCP zod schemas', async () => {
     const schemaPath = path.resolve('openclaw-skill/schema.json');
     const schemaDoc = JSON.parse(await fs.readFile(schemaPath, 'utf8'));
-    const coreTools = ['render_markdown', 'export_document', 'create_slideshow'];
+    const coreTools = ['render_markdown', 'export_document', 'create_slideshow', 'export_slideshow'];
 
     for (const toolName of coreTools) {
       const toolInSkill = schemaDoc.tools?.[toolName];
