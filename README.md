@@ -1,3 +1,5 @@
+**[English](./README.en.md) | 中文**
+
 # Agent Reader — AI Agent 的文档美化引擎
 
 ![Agent Reader Banner](./assets/banner.png)
