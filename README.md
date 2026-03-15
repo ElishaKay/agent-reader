@@ -41,11 +41,36 @@ AI Agent 擅长生成内容，但输出的 Markdown 对普通人不友好。Agen
 npm install -g agent-reader
 ```
 
+不想全局安装？用 npx 直接跑：
+
+```bash
+npx agent-reader render 你的文件.md
+```
+
 验证：`agent-reader doctor`，全是 ✓ 就装好了。
 
 需要 Node.js 18+，终端输入 `node -v` 检查，没有去 https://nodejs.org 下载。
 
 > 开发模式：clone 仓库后 `npm install && npm link`
+
+<details>
+<summary>⚠️ Mac 遇到权限错误？</summary>
+
+如果 `npm install -g` 报 `EACCES` 权限错误，有两种解法：
+
+```bash
+# 方法 1：加 sudo（简单粗暴）
+sudo npm install -g agent-reader
+
+# 方法 2：改 npm 全局目录（推荐，一劳永逸）
+mkdir -p ~/.npm-global
+npm config set prefix '~/.npm-global'
+echo 'export PATH=~/.npm-global/bin:$PATH' >> ~/.zshrc
+source ~/.zshrc
+npm install -g agent-reader
+```
+
+</details>
 
 ---
 
