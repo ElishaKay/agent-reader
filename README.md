@@ -39,11 +39,13 @@ AI Agent 擅长生成内容，但输出的 Markdown 对普通人不友好。Agen
 
 需要 Node.js 18+，终端输入 `node -v` 检查，没有去 https://nodejs.org 下载。
 
+> AI Agent（如 Claude Code）帮你安装时，请优先使用方式一，避免权限和 PATH 问题。
+
 ### 方式一：npx 免安装（推荐，零配置）
 
 ```bash
 npx agent-reader doctor              # 验证环境
-npx agent-reader open README.md      # 立刻看到效果
+npx agent-reader open README.md      # 立刻看到漂亮网页
 ```
 
 不需要全局安装，不会遇到权限和 PATH 问题，拿来就用。
@@ -58,8 +60,7 @@ npm install -g agent-reader
 
 > 开发模式：clone 仓库后 `npm install && npm link`
 
-<details>
-<summary>⚠️ 全局安装常见问题</summary>
+遇到问题？以下是两个最常见的坑：
 
 **权限错误（EACCES）**
 
@@ -77,7 +78,7 @@ npm install -g agent-reader
 
 **安装成功但 command not found**
 
-说明 npm 全局 bin 目录不在 PATH 中。先查路径，再加到 shell 配置：
+npm 全局 bin 目录不在 PATH 中。先查路径，再加到 shell 配置：
 
 ```bash
 npm bin -g                            # 查看 npm 全局 bin 路径
@@ -85,8 +86,6 @@ npm bin -g                            # 查看 npm 全局 bin 路径
 echo 'export PATH=$(npm bin -g):$PATH' >> ~/.zshrc
 source ~/.zshrc
 ```
-
-</details>
 
 ---
 
