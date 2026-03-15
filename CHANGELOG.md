@@ -1,6 +1,14 @@
 # Changelog
 
-## 1.1.3 - 2026-03-14
+## 1.1.5 - 2026-03-15
+
+- Restructured README: OpenClaw/Agent integration first, manual CLI second.
+- Rewrote SKILL.md with detailed OpenClaw integration guide, usage examples, error handling.
+- Added GitHub Actions CI (Node 18/20/22).
+- Fixed CI test timeout for server tests.
+- Updated banner image.
+
+## 1.1.4 - 2026-03-14
 
 - Fixed slideshow landscape PDF crash by removing unstable in-page canvas recompression.
 - Improved custom theme error message (`theme not found`) for better novice UX.
