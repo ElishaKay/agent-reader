@@ -37,26 +37,31 @@ AI Agent 擅长生成内容，但输出的 Markdown 对普通人不友好。Agen
 
 ## 📦 安装
 
+需要 Node.js 18+，终端输入 `node -v` 检查，没有去 https://nodejs.org 下载。
+
+### 方式一：npx 免安装（推荐，零配置）
+
+```bash
+npx agent-reader doctor              # 验证环境
+npx agent-reader open README.md      # 立刻看到效果
+```
+
+不需要全局安装，不会遇到权限和 PATH 问题，拿来就用。
+
+### 方式二：全局安装
+
 ```bash
 npm install -g agent-reader
 ```
 
-不想全局安装？用 npx 直接跑：
-
-```bash
-npx agent-reader render 你的文件.md
-```
-
-验证：`agent-reader doctor`，全是 ✓ 就装好了。
-
-需要 Node.js 18+，终端输入 `node -v` 检查，没有去 https://nodejs.org 下载。
+安装后验证：`agent-reader doctor`，全是 ✓ 就装好了。
 
 > 开发模式：clone 仓库后 `npm install && npm link`
 
 <details>
-<summary>⚠️ Mac 遇到权限错误？</summary>
+<summary>⚠️ 全局安装常见问题</summary>
 
-如果 `npm install -g` 报 `EACCES` 权限错误，有两种解法：
+**权限错误（EACCES）**
 
 ```bash
 # 方法 1：加 sudo（简单粗暴）
@@ -68,6 +73,17 @@ npm config set prefix '~/.npm-global'
 echo 'export PATH=~/.npm-global/bin:$PATH' >> ~/.zshrc
 source ~/.zshrc
 npm install -g agent-reader
+```
+
+**安装成功但 command not found**
+
+说明 npm 全局 bin 目录不在 PATH 中。先查路径，再加到 shell 配置：
+
+```bash
+npm bin -g                            # 查看 npm 全局 bin 路径
+# 把输出的路径加到 ~/.zshrc 或 ~/.bashrc，例如：
+echo 'export PATH=$(npm bin -g):$PATH' >> ~/.zshrc
+source ~/.zshrc
 ```
 
 </details>
