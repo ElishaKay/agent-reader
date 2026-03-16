@@ -24,6 +24,17 @@
             "type": "boolean",
             "description": "Open output automatically (ignored in MCP)"
           },
+          "pre_export": {
+            "type": "array",
+            "description": "Pre-generate export files alongside HTML. Defaults to [\"pdf\"] at runtime when return_content is not set.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "pdf",
+                "docx"
+              ]
+            }
+          },
           "return_content": {
             "type": "boolean",
             "description": "Return inline HTML content directly"

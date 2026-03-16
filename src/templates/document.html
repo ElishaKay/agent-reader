@@ -4,7 +4,65 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Agent Reader</title>
+    <script>window.__EXPORT_MANIFEST__ = {{EXPORT_MANIFEST_JSON}};</script>
     {{CSS_INJECTION}}
+    <style>
+        @media print {
+            #sidebar,
+            .doc-toolbar {
+                display: none !important;
+            }
+
+            body {
+                display: block !important;
+                overflow: visible !important;
+                height: auto !important;
+            }
+
+            #main-content {
+                overflow: visible !important;
+                flex: none !important;
+            }
+
+            .markdown-body {
+                max-width: 100% !important;
+                padding: 40px 0 20px !important;
+                margin: 0 auto !important;
+            }
+
+            thead { display: table-header-group; }
+            h1, h2, h3, h4, h5, h6 { break-after: avoid; }
+            pre { break-inside: auto; white-space: pre-wrap; word-break: break-word; }
+            table { break-inside: auto; }
+            tr { break-inside: avoid; }
+            img { break-inside: avoid; max-width: 100%; }
+            blockquote { break-inside: avoid; }
+        }
+
+        #export-feedback {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            max-width: min(420px, calc(100vw - 32px));
+            padding: 12px 16px;
+            border-radius: 12px;
+            background: rgba(17, 24, 39, 0.92);
+            color: #fff;
+            font-size: 14px;
+            line-height: 1.5;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+            opacity: 0;
+            transform: translateY(12px);
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 300;
+        }
+
+        #export-feedback.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
 </head>
 <body>
     <aside id="sidebar">
@@ -44,6 +102,13 @@
             const sidebar = document.getElementById('sidebar');
             const mainContent = document.getElementById('main-content');
             const btnToggleToc = document.getElementById('btn-toggle-toc');
+            const btnExportPdf = document.getElementById('btn-export-pdf');
+            const btnExportWord = document.getElementById('btn-export-word');
+            const exportManifest = (window.__EXPORT_MANIFEST__ && typeof window.__EXPORT_MANIFEST__ === 'object')
+                ? window.__EXPORT_MANIFEST__
+                : {};
+            const isFileProtocol = window.location.protocol === 'file:';
+            let feedbackTimer = null;
 
             btnToggleToc.addEventListener('click', () => {
                 sidebar.classList.toggle('hidden');
@@ -102,6 +167,51 @@
                 return h1 ? h1.innerText.trim() : 'Agent-Document';
             };
 
+            const getManifestName = () => {
+                const value = typeof exportManifest.name === 'string' ? exportManifest.name.trim() : '';
+                return value || getFileName();
+            };
+
+            const showExportFeedback = (message) => {
+                let feedback = document.getElementById('export-feedback');
+                if (!feedback) {
+                    feedback = document.createElement('div');
+                    feedback.id = 'export-feedback';
+                    feedback.setAttribute('role', 'status');
+                    feedback.setAttribute('aria-live', 'polite');
+                    document.body.appendChild(feedback);
+                }
+
+                feedback.textContent = message;
+                feedback.classList.add('visible');
+
+                if (feedbackTimer) {
+                    window.clearTimeout(feedbackTimer);
+                }
+
+                feedbackTimer = window.setTimeout(() => {
+                    feedback.classList.remove('visible');
+                }, 3200);
+            };
+
+            const setActionLabel = (element, label) => {
+                const icon = element.querySelector('svg')?.outerHTML || '';
+                element.innerHTML = `${icon}<span>${label}</span>`;
+            };
+
+            const replaceButtonWithLink = (button, href, downloadName, label) => {
+                const link = document.createElement('a');
+                link.id = button.id;
+                link.className = button.className;
+                link.href = href;
+                link.download = downloadName;
+                link.rel = 'noopener';
+                const icon = button.querySelector('svg')?.outerHTML || '';
+                link.innerHTML = `${icon}<span>${label}</span>`;
+                button.replaceWith(link);
+                return link;
+            };
+
             async function triggerBackendExport(format, btnElement) {
                 const originalText = btnElement.innerHTML;
                 btnElement.innerHTML = `⏳ 正在请求后端生成完美 ${format.toUpperCase()}...`;
@@ -125,20 +235,41 @@
                     window.URL.revokeObjectURL(url);
                 } catch (error) {
                     console.error(error);
-                    window.alert('请求失败。\n要使用一键完美导出，请确保您是通过 "agent-reader render --serve" 启动了本地服务。');
+                    showExportFeedback('请求失败。要使用一键完美导出，请确保您是通过 "agent-reader render --serve" 启动了本地服务。');
                 } finally {
                     btnElement.innerHTML = originalText;
                     btnElement.disabled = false;
                 }
             }
 
-            document.getElementById('btn-export-pdf').addEventListener('click', function handlePdf() {
-                triggerBackendExport('pdf', this);
-            });
+            if (!isFileProtocol) {
+                btnExportPdf.addEventListener('click', function handlePdf() {
+                    triggerBackendExport('pdf', this);
+                });
 
-            document.getElementById('btn-export-word').addEventListener('click', function handleWord() {
-                triggerBackendExport('docx', this);
-            });
+                btnExportWord.addEventListener('click', function handleWord() {
+                    triggerBackendExport('docx', this);
+                });
+
+                return;
+            }
+
+            if (typeof exportManifest.pdf === 'string' && exportManifest.pdf) {
+                replaceButtonWithLink(btnExportPdf, exportManifest.pdf, `${getManifestName()}.pdf`, '打开/下载 PDF');
+            } else {
+                setActionLabel(btnExportPdf, '打印为 PDF');
+                btnExportPdf.addEventListener('click', () => {
+                    window.print();
+                });
+            }
+
+            if (typeof exportManifest.docx === 'string' && exportManifest.docx) {
+                replaceButtonWithLink(btnExportWord, exportManifest.docx, `${getManifestName()}.docx`, '打开/下载 Word');
+            } else {
+                btnExportWord.addEventListener('click', () => {
+                    showExportFeedback('Word 文件未预生成。请在对话中让 AI 直接导出 Word，或运行 "agent-reader export --format docx"。');
+                });
+            }
         });
     </script>
 </body>

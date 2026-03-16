@@ -8,6 +8,10 @@ export const MCP_TOOL_SCHEMAS = {
       source_path: z.string().optional().describe('Source markdown path for relative images'),
       theme: z.string().optional().describe('Theme name'),
       auto_open: z.boolean().optional().describe('Open output automatically (ignored in MCP)'),
+      pre_export: z
+        .array(z.enum(['pdf', 'docx']))
+        .optional()
+        .describe('Pre-generate export files alongside HTML. Defaults to ["pdf"] at runtime when return_content is not set.'),
       return_content: z.boolean().optional().describe('Return inline HTML content directly'),
     },
   },

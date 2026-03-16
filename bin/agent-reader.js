@@ -23,6 +23,7 @@ setupCommonCommandOptions(
   program
     .command('render [file]')
     .description('Render Markdown to beautiful HTML')
+    .option('--pre-export <formats>', 'pre-generate export files (comma-separated: pdf,docx)')
     .action((file, options) => runCommandSafely(() => renderCommand(file, options))),
 );
 

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { renderMarkdown } from '../core/renderer.js';
@@ -7,6 +8,7 @@ import { exportDOCX, exportPDF, resolveSandboxMode } from '../core/exporter.js';
 import { createSlideshow } from '../core/slideshow.js';
 import { openTarget } from '../core/opener.js';
 import { createOutputDir } from '../utils/output.js';
+import { injectManifest, normalizePreExportFormats, preExportFiles } from '../utils/preExport.js';
 import { MCP_TOOL_SCHEMAS } from './toolSchemas.js';
 import {
   getPreferencesPath,
@@ -74,66 +76,118 @@ async function saveHtmlResult(html, outputDir, name = 'output') {
   return { htmlPath, size };
 }
 
+function resolveRenderPreExport(preExport, wantsContent) {
+  if (Array.isArray(preExport)) {
+    return {
+      formats: normalizePreExportFormats(preExport),
+      explicit: true,
+    };
+  }
+
+  return {
+    formats: wantsContent ? [] : ['pdf'],
+    explicit: false,
+  };
+}
+
 const server = new McpServer({
   name: 'agent-reader',
   version: '1.1.5',
 });
 
-server.registerTool(
-  'render_markdown',
-  MCP_TOOL_SCHEMAS.render_markdown,
-  async ({ content, source_path, theme, return_content }) => {
-    try {
-      const baseDir = getBaseDirFromSourcePath(source_path);
-      const wantsContent = Boolean(return_content);
+export async function handleRenderMarkdown({ content, source_path, theme, pre_export, return_content }) {
+  try {
+    const baseDir = getBaseDirFromSourcePath(source_path);
+    const wantsContent = Boolean(return_content);
+    const { formats: preExportFormats, explicit: hasExplicitPreExport } = resolveRenderPreExport(
+      pre_export,
+      wantsContent,
+    );
+    const forceFileOutput = wantsContent && preExportFormats.length > 0;
+    const warnings = [];
 
-      if (wantsContent) {
-        const rendered = await renderMarkdown(content, {
-          theme: theme || 'light',
-          baseDir,
-          inlineAll: true,
-          fetchRemote: true,
-        });
+    if (wantsContent && !forceFileOutput) {
+      const rendered = await renderMarkdown(content, {
+        theme: theme || 'light',
+        baseDir,
+        inlineAll: true,
+        fetchRemote: true,
+      });
+      warnings.push(...rendered.warnings);
+      const finalHtml = injectManifest(rendered.html, {});
 
-        if (!maybeTooLargePayload(rendered.html)) {
-          return toTextResult({
-            content_data: rendered.html,
-            format: 'html',
-            size: byteLengthOfString(rendered.html),
-            warnings: rendered.warnings,
-          });
-        }
-
-        const outputDir = await createOutputDir('render-markdown');
-        const stored = await saveHtmlResult(rendered.html, outputDir, 'rendered');
+      if (!maybeTooLargePayload(finalHtml)) {
         return toTextResult({
-          html_path: stored.htmlPath,
+          content_data: finalHtml,
           format: 'html',
-          size: stored.size,
-          warnings: [...rendered.warnings, 'content_too_large'],
+          size: byteLengthOfString(finalHtml),
+          warnings: uniqueWarnings(warnings),
+          export_files: {},
         });
       }
 
       const outputDir = await createOutputDir('render-markdown');
-      const rendered = await renderMarkdown(content, {
-        theme: theme || 'light',
-        baseDir,
-        inlineAll: false,
-        fetchRemote: true,
-        outDir: outputDir,
-      });
-
-      const stored = await saveHtmlResult(rendered.html, outputDir, 'rendered');
+      const stored = await saveHtmlResult(finalHtml, outputDir, 'rendered');
       return toTextResult({
         html_path: stored.htmlPath,
         format: 'html',
         size: stored.size,
-        warnings: rendered.warnings,
+        warnings: uniqueWarnings([...warnings, 'content_too_large']),
+        export_files: {},
       });
-    } catch (error) {
-      return toErrorResult(error, 'render_failed');
     }
-  },
+
+    const outputDir = await createOutputDir('render-markdown');
+    const rendered = await renderMarkdown(content, {
+      theme: theme || 'light',
+      baseDir,
+      inlineAll: false,
+      fetchRemote: true,
+      outDir: outputDir,
+    });
+    warnings.push(...rendered.warnings);
+
+    const stored = await saveHtmlResult(rendered.html, outputDir, 'rendered');
+    let manifest = {};
+    let exportFiles = {};
+
+    if (preExportFormats.length > 0) {
+      const preExportResult = await preExportFiles(
+        stored.htmlPath,
+        rendered.html,
+        outputDir,
+        preExportFormats,
+        { sandbox: MCP_SANDBOX_MODE },
+      );
+      manifest = preExportResult.manifest;
+      exportFiles = preExportResult.exportFiles;
+      warnings.push(...preExportResult.warnings);
+    }
+
+    if (forceFileOutput && hasExplicitPreExport) {
+      warnings.push('pre_export_overrides_return_content');
+    }
+
+    const finalHtml = injectManifest(rendered.html, manifest);
+    await fs.writeFile(stored.htmlPath, finalHtml, 'utf8');
+    const finalSize = (await fs.stat(stored.htmlPath)).size;
+
+    return toTextResult({
+      html_path: stored.htmlPath,
+      format: 'html',
+      size: finalSize,
+      warnings: uniqueWarnings(warnings),
+      export_files: exportFiles,
+    });
+  } catch (error) {
+    return toErrorResult(error, 'render_failed');
+  }
+}
+
+server.registerTool(
+  'render_markdown',
+  MCP_TOOL_SCHEMAS.render_markdown,
+  handleRenderMarkdown,
 );
 
 server.registerTool(
@@ -443,7 +497,14 @@ async function main() {
   process.stderr.write('agent-reader MCP server running on stdio\n');
 }
 
-main().catch((error) => {
-  process.stderr.write(`server error: ${error.message}\n`);
-  process.exit(1);
-});
+const currentModulePath = fileURLToPath(import.meta.url);
+const entryPath = process.argv[1] ? path.resolve(process.argv[1]) : '';
+
+if (entryPath === currentModulePath) {
+  main().catch((error) => {
+    process.stderr.write(`server error: ${error.message}\n`);
+    process.exit(1);
+  });
+}
+
+export { server };

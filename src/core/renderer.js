@@ -195,6 +195,7 @@ async function loadStyles(theme) {
 
 function fillTemplate(template, params) {
   return template
+    .replace('{{EXPORT_MANIFEST_JSON}}', params.exportManifestJson ?? '{}')
     .replace('{{CSS_INJECTION}}', params.cssInjection)
     .replace('{{TOC_CONTENT}}', params.tocContent)
     .replace('{{CONTENT}}', params.content);
@@ -230,6 +231,7 @@ export async function renderMarkdown(markdownString, options = {}) {
   ]);
 
   const html = fillTemplate(template, {
+    exportManifestJson: '{}',
     cssInjection: cssContent,
     tocContent: tocHtml,
     content: assetResult.html,

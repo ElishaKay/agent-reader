@@ -57,9 +57,11 @@ describe('renderMarkdown', () => {
     });
 
     expect(result.html).toContain('<style>');
+    expect(result.html).toContain('window.__EXPORT_MANIFEST__ = {};');
     expect(result.html).not.toContain('{{CSS_INJECTION}}');
     expect(result.html).not.toContain('{{TOC_CONTENT}}');
     expect(result.html).not.toContain('{{CONTENT}}');
+    expect(result.html).not.toContain('{{EXPORT_MANIFEST_JSON}}');
   });
 
   it('creates stable ids for duplicated headings', async () => {

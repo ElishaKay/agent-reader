@@ -16,6 +16,7 @@ import {
 import { openTarget } from '../core/opener.js';
 import { cleanOldOutputs, createOutputDir } from '../utils/output.js';
 import { createLogger } from '../utils/logger.js';
+import { injectManifest, normalizePreExportFormats, preExportFiles } from '../utils/preExport.js';
 import {
   getPreferencesPath,
   loadPreferences,
@@ -138,6 +139,13 @@ function normalizeFormat(format) {
   return value;
 }
 
+function parseCliPreExportOption(value) {
+  if (!value) {
+    return [];
+  }
+  return normalizePreExportFormats(String(value).split(','));
+}
+
 async function maybeOpenPath(targetPath, autoOpen) {
   if (!autoOpen || !targetPath) {
     return;
@@ -189,7 +197,28 @@ export async function renderCommand(file, options) {
     });
 
     const outPath = path.join(outputDir, `${input.name}.html`);
+    const warnings = [...rendered.warnings];
+    const preExportFormats = parseCliPreExportOption(options.preExport);
+    let manifest = {};
+    let exportFiles = {};
+
     await fs.writeFile(outPath, rendered.html, 'utf8');
+
+    if (preExportFormats.length > 0) {
+      const preExportResult = await preExportFiles(
+        outPath,
+        rendered.html,
+        outputDir,
+        preExportFormats,
+        { sandbox: resolveSandboxOption(options) },
+      );
+      manifest = preExportResult.manifest;
+      exportFiles = preExportResult.exportFiles;
+      warnings.push(...preExportResult.warnings);
+    }
+
+    const finalHtml = injectManifest(rendered.html, manifest);
+    await fs.writeFile(outPath, finalHtml, 'utf8');
 
     // Human mode: auto-serve so export buttons work in browser (file:// can't call API)
     // Agent mode: only serve if explicitly requested with --serve
@@ -203,14 +232,14 @@ export async function renderCommand(file, options) {
       await open(serve.url);
     }
 
-    const warnings = dedupeWarnings(rendered.warnings);
     const size = await statSize(outPath);
 
     const payload = {
       path: outPath,
       format: 'html',
       size,
-      warnings,
+      warnings: dedupeWarnings(warnings),
+      export_files: exportFiles,
       ...(serve ? { url: serve.url, port: serve.port } : {}),
     };
 

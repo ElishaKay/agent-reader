@@ -34,6 +34,10 @@ describe('openclaw schema consistency', () => {
         if (Array.isArray(expectedProp.enum)) {
           expect(actualProp?.enum, `${toolName}.${key} enum mismatch`).toEqual(expectedProp.enum);
         }
+        if (expectedProp.items && Array.isArray(expectedProp.items.enum)) {
+          expect(actualProp?.items?.type, `${toolName}.${key} item type mismatch`).toBe(expectedProp.items.type);
+          expect(actualProp?.items?.enum, `${toolName}.${key} item enum mismatch`).toEqual(expectedProp.items.enum);
+        }
       }
     }
   });

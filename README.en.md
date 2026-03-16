@@ -156,7 +156,7 @@ Claude Desktop config (`claude_desktop_config.json`):
 | `configure_user_preferences` | Set default preferences |
 | `get_user_preferences` | Read current preferences |
 
-All tools support `return_content` parameter to return file content directly (ideal for sandbox/Docker environments).
+All tools support `return_content` to return file content directly (ideal for sandbox/Docker environments). `render_markdown` also supports `pre_export`, and defaults to pre-generating PDF at runtime for MCP file-output calls.
 
 ### CLI Agent Mode
 
@@ -192,6 +192,7 @@ agent-reader open ./images/ --as ppt --auto 5
 ```bash
 agent-reader render your-file.md              # preview as webpage
 agent-reader render your-file.md --theme dark # dark theme
+agent-reader render your-file.md --pre-export pdf,docx # webpage + pre-generated PDF/Word
 agent-reader export your-file.md --format docx # export to Word
 agent-reader export your-file.md --format pdf  # export to PDF
 agent-reader slides ./images/                  # slideshow
@@ -200,6 +201,17 @@ agent-reader slides ./images/ --format pdf     # slideshow to PDF
 agent-reader clean                             # clean temp files
 agent-reader doctor                            # check environment
 ```
+
+### Pre-generate export files during render
+
+`render` only creates HTML by default. If you want a double-clicked `file://` page to offer ready-made PDF / Word files, add `--pre-export`:
+
+```bash
+agent-reader render report.md --pre-export pdf
+agent-reader render report.md --pre-export pdf,docx
+```
+
+For MCP, `render_markdown` defaults to pre-generating PDF at runtime when it returns a file path. If you pass `return_content: true`, it keeps the original inline HTML behavior unless you explicitly set `pre_export`.
 
 ---
 

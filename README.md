@@ -159,7 +159,7 @@ Claude Desktop 配置（`claude_desktop_config.json`）：
 | `configure_user_preferences` | 设置默认偏好 |
 | `get_user_preferences` | 读取当前偏好 |
 
-所有工具支持 `return_content` 参数，可直接返回文件内容（适合沙箱/Docker 环境）。
+所有工具支持 `return_content` 参数，可直接返回文件内容（适合沙箱/Docker 环境）。`render_markdown` 额外支持 `pre_export`，在 MCP 文件输出路径下会在运行时默认预生成 PDF。
 
 ### CLI Agent 模式
 
@@ -195,6 +195,7 @@ agent-reader open ./图片文件夹/ --as ppt --auto 5
 ```bash
 agent-reader render 你的文件.md              # 预览网页
 agent-reader render 你的文件.md --theme dark # 暗色主题
+agent-reader render 你的文件.md --pre-export pdf,docx # 网页 + 预生成 PDF/Word
 agent-reader export 你的文件.md --format docx # 导出 Word
 agent-reader export 你的文件.md --format pdf  # 导出 PDF
 agent-reader slides ./图片文件夹/             # 幻灯片
@@ -203,6 +204,17 @@ agent-reader slides ./图片文件夹/ --format pdf # 幻灯片导出 PDF
 agent-reader clean                            # 清理临时文件
 agent-reader doctor                           # 检查环境
 ```
+
+### render 时预生成导出文件
+
+`render` 默认只生成 HTML。需要让双击打开的 `file://` 页面直接提供 PDF / Word 时，可以加 `--pre-export`：
+
+```bash
+agent-reader render report.md --pre-export pdf
+agent-reader render report.md --pre-export pdf,docx
+```
+
+MCP 的 `render_markdown` 在返回文件路径时，会在运行时默认预生成 PDF；如果传了 `return_content: true`，则保持原来的内联 HTML 返回，除非你显式传 `pre_export`。
 
 ---
 
