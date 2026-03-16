@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 - 2026-03-16
+
+- Fixed ClawHub display name from "Openclaw Skill" to "Agent Reader".
+
 ## 1.3.0 - 2026-03-16
 
 - Fixed file:// protocol export buttons failing without a local server.
