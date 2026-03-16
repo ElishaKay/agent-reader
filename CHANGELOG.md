@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 - 2026-03-16
+
+- Fixed file:// protocol export buttons failing without a local server.
+- Added `pre_export` parameter to `render_markdown` MCP tool — pre-generates PDF/DOCX alongside HTML.
+- MCP defaults to pre-generating PDF for file-output calls; `return_content` mode remains backward-compatible.
+- Frontend detects file:// protocol and uses manifest for local download, falls back to window.print() for PDF.
+- CLI gains `--pre-export` flag for explicit pre-generation.
+- Added @media print styles to document template.
+
 ## 1.1.5 - 2026-03-15
 
 - Restructured README: OpenClaw/Agent integration first, manual CLI second.

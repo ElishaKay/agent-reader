@@ -92,7 +92,7 @@ function resolveRenderPreExport(preExport, wantsContent) {
 
 const server = new McpServer({
   name: 'agent-reader',
-  version: '1.1.5',
+  version: '1.3.0',
 });
 
 export async function handleRenderMarkdown({ content, source_path, theme, pre_export, return_content }) {
