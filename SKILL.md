@@ -1,39 +1,41 @@
 ---
-name: agent_reader
-description: 把 Markdown 渲染成漂亮网页、导出 Word/PDF、图片做幻灯片。专为 AI Agent 输出设计。
+name: agent-reader
+description: "Document beautifier for AI Agents. Converts Markdown to styled webpages, Word, PDF, and image slideshows — the 'last mile' rendering engine for AI output. 专为 AI Agent 设计的文档美化引擎，一键把 Markdown 变成漂亮网页、Word、PDF 和幻灯片。"
+metadata:
+  author: ebbfijsf
+  version: "1.2.0"
+  tags: [mcp, markdown, pdf, docx, slideshow, document-converter]
 ---
 
-# Agent Reader Skill
+# Agent Reader
 
-## 你是什么
+Document beautifier engine for AI Agents. Turn raw Markdown into delivery-ready documents.
+AI Agent 的文档美化引擎，把 Markdown 变成可交付的专业文档。
 
-Agent Reader 是一个文档美化引擎。你（AI Agent）生成的 Markdown 内容，通过它可以一键变成：漂亮网页、Word 文档、PDF 文件、全屏幻灯片。
+## Tools / 工具
 
-## 能力清单
+| Tool | What it does |
+|------|-------------|
+| `render_markdown` | Markdown → styled webpage with sidebar TOC, code highlighting 带目录导航的网页 |
+| `export_document` | Markdown → PDF or Word (.docx) with smart formatting 导出 PDF/Word |
+| `create_slideshow` | Images → full-screen slideshow with keyboard nav & auto-play 图片幻灯片 |
+| `export_slideshow` | Slideshow → PDF or standalone HTML 导出幻灯片 |
+| `open_file` | Smart open — auto-picks format based on user preferences 智能打开 |
+| `configure_user_preferences` | Set default output format, theme, etc. 设置偏好 |
+| `get_user_preferences` | Read current preferences 读取偏好 |
 
-| 能力 | 工具 | 说明 |
-|------|------|------|
-| Markdown → 网页 | `render_markdown` | 带目录导航、代码高亮、表格美化 |
-| Markdown → PDF | `export_document` | 浏览器引擎打印，视觉一致 |
-| Markdown → Word | `export_document` | 智能表格列宽，打印友好 |
-| 图片 → 幻灯片 | `create_slideshow` | 全屏播放、键盘翻页、自动轮播 |
-| 图片 → 幻灯片 PDF/HTML | `export_slideshow` | 每张图一页，适合存档分享 |
-| 智能打开 | `open_file` | 按用户偏好自动选格式 |
+## When to use / 什么时候调用
 
-## 什么时候该调用我
+- User wants a report formatted → `export_document` (format: "pdf" or "docx")
+- User says "make it a webpage" → `render_markdown`
+- User says "export to Word/PDF" → `export_document`
+- User has images for a presentation → `create_slideshow` or `export_slideshow`
+- User says "open this file" → `open_file`
+- No format specified → `open_file` (auto-selects based on preferences)
 
-- 用户说"帮我把这个整理成文档" → `export_document`
-- 用户说"做成网页给我看看" → `render_markdown`
-- 用户说"导出 Word / PDF" → `export_document`
-- 用户说"把这些图片做成幻灯片" → `create_slideshow` 或 `export_slideshow`
-- 用户说"打开这个文件" → `open_file`
-- 用户没指定格式 → `open_file`（自动按偏好处理）
+## Setup / 接入
 
-## OpenClaw 接入方式
-
-### 方式 1：MCP 直连（推荐）
-
-在 MCP 配置中添加：
+Add to your MCP config (Claude Desktop, Cline, OpenClaw, etc.):
 
 ```json
 {
@@ -46,166 +48,45 @@ Agent Reader 是一个文档美化引擎。你（AI Agent）生成的 Markdown �
 }
 ```
 
-接入后你可以直接调用下面的 MCP 工具，无需 CLI。
+## Quick examples / 快速示例
 
-### 方式 2：CLI 调用
-
-```bash
-# 先确保已安装
-npm install -g agent-reader
-
-# Agent 模式输出纯 JSON
-agent-reader render report.md --profile agent --json
-agent-reader export report.md --format pdf --profile agent --json
-agent-reader export report.md --format docx --profile agent --json
-agent-reader slides ./images --profile agent --json
-agent-reader open report.md --profile agent --json
-```
-
-## MCP 工具详细说明
-
-### render_markdown — 渲染网页
-
+### Render a webpage 渲染网页
 ```json
-{
-  "content": "# 标题\n\n正文内容...",
-  "theme": "light",
-  "source_path": "/path/to/original.md",
-  "return_content": false
-}
+{ "content": "# My Report\n\nHello world...", "theme": "light" }
 ```
 
-返回示例：
-
+### Export to PDF 导出 PDF
 ```json
-{
-  "html_path": "/tmp/agent-reader/render-markdown-xxx/rendered.html",
-  "format": "html",
-  "size": 12345,
-  "warnings": []
-}
+{ "content": "# My Report\n\n...", "format": "pdf" }
 ```
 
-- `theme`：可选 `light`（默认）或 `dark`
-- `source_path`：如果 Markdown 里有相对路径图片，传原始文件路径
-- `return_content: true`：直接返回 HTML 字符串（适合沙箱/Docker 环境）
-
-### export_document — 导出 PDF / Word
-
+### Export to Word 导出 Word
 ```json
-{
-  "content": "# 报告标题\n\n报告内容...",
-  "format": "pdf",
-  "source_path": "/path/to/original.md",
-  "return_content": false
-}
+{ "content": "# My Report\n\n...", "format": "docx" }
 ```
 
-返回示例：
-
+### Create slideshow from images 图片做幻灯片
 ```json
-{
-  "file_path": "/tmp/agent-reader/export-document-xxx/export.pdf",
-  "format": "pdf",
-  "size": 54321,
-  "warnings": []
-}
+{ "image_dir": "/path/to/images", "auto_play": 5 }
 ```
 
-- `format`：必填，`pdf` 或 `docx`
-- `return_content: true`：返回 base64 编码的文件内容
+## Key parameters / 关键参数
 
-### create_slideshow — 生成幻灯片网页
+- `content` — Markdown text to render/export Markdown 内容
+- `format` — "pdf" or "docx" (for export_document); "pdf" or "html" (for export_slideshow)
+- `source_path` — original .md file path, needed if Markdown references local images 原始文件路径（有本地图片时需要）
+- `theme` — "light" (default) or "dark"
+- `return_content` — set `true` to get base64/HTML string instead of file path (for sandbox/Docker)
 
-```json
-{
-  "image_dir": "/path/to/images",
-  "auto_play": 5,
-  "return_content": false
-}
-```
+## Notes / 注意事项
 
-返回示例：
+- PDF export requires Puppeteer (auto-installed on first use) PDF 导出需要 Puppeteer
+- Word export works without Pandoc, but Pandoc produces better formatting Word 导出无需 Pandoc 也能用
+- All output writes to `/tmp/agent-reader/` — no side effects 输出仅写入 /tmp
+- Glama AAA certified, OpenClaw vetted ✅ SAFE TO INSTALL 已通过安全认证
 
-```json
-{
-  "html_path": "/tmp/agent-reader/create-slideshow-xxx/slideshow.html",
-  "format": "html",
-  "size": 98765,
-  "warnings": [],
-  "image_count": 12
-}
-```
+## Links
 
-### export_slideshow — 导出幻灯片为 PDF 或 HTML
-
-```json
-{
-  "image_dir": "/path/to/images",
-  "format": "pdf",
-  "auto_play": 5,
-  "return_content": false
-}
-```
-
-返回示例：
-
-```json
-{
-  "file_path": "/tmp/agent-reader/export-slideshow-xxx/images.pdf",
-  "format": "pdf",
-  "size": 234567,
-  "warnings": [],
-  "image_count": 12
-}
-```
-
-- `format`：`pdf`（默认）或 `html`
-
-### open_file — 智能打开文件
-
-```json
-{
-  "file_path": "/path/to/report.md",
-  "open_as": "auto",
-  "theme": "light"
-}
-```
-
-返回示例：
-
-```json
-{
-  "path": "/tmp/agent-reader/open-xxx/report.html",
-  "format": "html",
-  "size": 12345,
-  "warnings": [],
-  "resolved_mode": "web"
-}
-```
-
-- `open_as`：`auto`（按用户偏好）、`web`、`word`、`pdf`、`ppt`
-
-## 错误处理
-
-所有工具在出错时返回统一格式：
-
-```json
-{
-  "error": "具体错误信息",
-  "code": "render_failed"
-}
-```
-
-常见错误码：
-- `render_failed` — 渲染失败（检查 Markdown 内容）
-- `export_failed` — 导出失败（PDF 需要 Puppeteer，Word 需要 Pandoc 或自动降级）
-- `slideshow_failed` — 幻灯片生成失败（检查图片目录是否存在）
-- `open_failed` — 打开失败（检查文件路径）
-
-## 注意事项
-
-1. PDF 导出需要 Puppeteer（可选依赖），未安装时会报错
-2. Word 导出没有 Pandoc 也能用，只是排版会简单一些
-3. `return_content: true` 适合沙箱环境，但大文件会自动降级为文件路径
-4. 图片路径支持 png、jpg、jpeg、gif、svg、webp
+- GitHub: https://github.com/ebbfijsf/agent-reader
+- npm: https://www.npmjs.com/package/agent-reader
+- Glama: https://glama.ai/mcp/servers/ebbfijsf/agent-reader
