@@ -5,3 +5,6 @@ dist/
 .npm-cache/
 tmp-out/
 docs/
+.agents/
+skills-lock.json
+assets/*-original.png
