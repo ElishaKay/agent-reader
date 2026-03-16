@@ -3,7 +3,7 @@ name: agent-reader
 description: "Document beautifier for AI Agents. Converts Markdown to styled webpages, Word, PDF, and image slideshows — the 'last mile' rendering engine for AI output. 专为 AI Agent 设计的文档美化引擎，一键把 Markdown 变成漂亮网页、Word、PDF 和幻灯片。"
 metadata:
   author: ebbfijsf
-  version: "1.2.0"
+  version: "1.2.2"
   tags: [mcp, markdown, pdf, docx, slideshow, document-converter]
 ---
 
@@ -83,7 +83,7 @@ Add to your MCP config (Claude Desktop, Cline, OpenClaw, etc.):
 - PDF export requires Puppeteer (auto-installed on first use) PDF 导出需要 Puppeteer
 - Word export works without Pandoc, but Pandoc produces better formatting Word 导出无需 Pandoc 也能用
 - All output writes to `/tmp/agent-reader/` — no side effects 输出仅写入 /tmp
-- Glama AAA certified, OpenClaw vetted ✅ SAFE TO INSTALL 已通过安全认证
+- MIT licensed, open source 开源协议
 
 ## Links
 
