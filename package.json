@@ -9,7 +9,8 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "mcp": "node src/mcp/server.js"
+    "mcp": "node src/mcp/server.js",
+    "publish:clawhub": "npx clawhub publish openclaw-skill --slug agent-reader --name \"Agent Reader\""
   },
   "keywords": [
     "markdown",
