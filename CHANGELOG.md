@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.2 - 2026-03-17
+
+- Dramatically improved Word export quality without Pandoc: styled headings, tables with purple headers and borders, blockquotes with left border, code blocks with background, proper list numbering.
+- Added HTML-to-DOCX structured parser replacing plain-text fallback.
+- CLI `render` now pre-generates both PDF and DOCX by default (`--pre-export none` to skip).
+- MCP `render_markdown` defaults to pre-generating PDF + DOCX.
+- Fixed content loss in Word export caused by regex alternation order bug.
+- Fixed HTTP 500 when export warnings contain non-ASCII characters.
+- Added code block background styling for Pandoc export path.
+- Table cells center-aligned across HTML, PDF, and Word.
+
 ## 1.3.1 - 2026-03-16
 
 - Fixed ClawHub display name from "Openclaw Skill" to "Agent Reader".

@@ -148,7 +148,9 @@ async function handleExportRequest(req, res, rootDir, urlObject, sandbox) {
     }
 
     const output = await fs.readFile(outputPath);
-    const warningHeader = warnings.length ? warnings.join(' | ') : '';
+    const warningHeader = warnings.length
+      ? encodeURIComponent(warnings.join(' | '))
+      : '';
 
     res.writeHead(200, {
       'Content-Type': getMimeType(outputPath),

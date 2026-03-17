@@ -6,17 +6,23 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execa } from 'execa';
 import MarkdownIt from 'markdown-it';
 import {
+  AlignmentType,
+  BorderStyle,
   Document,
   ExternalHyperlink,
   HeadingLevel,
+  LevelFormat,
+  LineRuleType,
   Packer,
   Paragraph,
   ShadingType,
   Table,
   TableCell,
+  TableLayoutType,
   TableRow,
   TextRun,
   WidthType,
+  convertInchesToTwip,
 } from 'docx';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -28,6 +34,36 @@ const POSTPROCESS_SCRIPT = path.join(__dirname, '..', '..', 'scripts', 'postproc
 const markdownParser = new MarkdownIt({ html: false, linkify: true, typographer: true });
 const SANDBOX_DISABLED_ARGS = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'];
 const SANDBOX_MODES = new Set(['auto', 'on', 'off']);
+
+const DOCX_THEME = {
+  BORDER_COLOR: '999999',
+  HEADER_BG: 'F5F3FF',
+  HEADER_TEXT: '4C1D95',
+  QUOTE_BORDER: '7C3AED',
+  QUOTE_BG: 'F5F3FF',
+  QUOTE_TEXT: '4C1D95',
+  HEADING_COLOR: '111111',
+  BODY_TEXT_COLOR: '333333',
+  CODE_BG: 'F4F4F5',
+  CODE_FONT: 'Consolas',
+};
+
+const HEADING_SIZES = { 1: 40, 2: 32, 3: 28, 4: 24, 5: 22, 6: 21 };
+
+const DOCX_BORDER_STYLE = {
+  style: BorderStyle.SINGLE,
+  size: 1,
+  color: DOCX_THEME.BORDER_COLOR,
+};
+
+const DOCX_TABLE_BORDERS = {
+  top: DOCX_BORDER_STYLE,
+  bottom: DOCX_BORDER_STYLE,
+  left: DOCX_BORDER_STYLE,
+  right: DOCX_BORDER_STYLE,
+  insideHorizontal: DOCX_BORDER_STYLE,
+  insideVertical: DOCX_BORDER_STYLE,
+};
 
 function isSandboxMode(mode) {
   return SANDBOX_MODES.has(mode);
@@ -406,12 +442,177 @@ function parseTable(tokens, startIndex) {
   };
 }
 
+function styledHeadingParagraph(runs, level) {
+  const size = HEADING_SIZES[level] || 21;
+  const styledRuns = runs.map((r) => {
+    const textNode = r.root?.find((n) => n.rootKey === 'w:t');
+    const text = typeof textNode?.root?.[textNode.root.length - 1] === 'string'
+      ? textNode.root[textNode.root.length - 1]
+      : '';
+    return new TextRun({
+      text,
+      bold: true,
+      size,
+      color: DOCX_THEME.HEADING_COLOR,
+      font: 'Calibri',
+    });
+  });
+  return new Paragraph({
+    children: styledRuns,
+    heading: headingLevelFromNumber(level),
+    spacing: { before: 240, after: 120 },
+  });
+}
+
+function styledBodyParagraph(runs) {
+  return new Paragraph({
+    children: runs.map((r) => {
+      const textNode = r.root?.find((n) => n.rootKey === 'w:t');
+      const text = typeof textNode?.root?.[textNode.root.length - 1] === 'string'
+        ? textNode.root[textNode.root.length - 1]
+        : '';
+      if (r instanceof ExternalHyperlink) return r;
+      return new TextRun({ text, color: DOCX_THEME.BODY_TEXT_COLOR, size: 22, font: 'Calibri' });
+    }),
+    spacing: { after: 120, line: 384, lineRule: LineRuleType.AUTO },
+  });
+}
+
+function styledCodeBlock(content) {
+  const lines = content.replace(/\n$/, '').split('\n');
+  return lines.map((line) => new Paragraph({
+    children: [new TextRun({ text: line || ' ', font: DOCX_THEME.CODE_FONT, size: 20 })],
+    shading: { type: ShadingType.CLEAR, color: 'auto', fill: DOCX_THEME.CODE_BG },
+    spacing: { after: 0, line: 260, lineRule: LineRuleType.AUTO },
+  }));
+}
+
+function styledBlockquote(runs) {
+  return new Paragraph({
+    children: runs.map((r) => {
+      const textNode = r.root?.find((n) => n.rootKey === 'w:t');
+      const text = typeof textNode?.root?.[textNode.root.length - 1] === 'string'
+        ? textNode.root[textNode.root.length - 1]
+        : '';
+      if (r instanceof ExternalHyperlink) return r;
+      return new TextRun({ text, color: DOCX_THEME.QUOTE_TEXT, italics: true, size: 22 });
+    }),
+    shading: { type: ShadingType.CLEAR, color: 'auto', fill: DOCX_THEME.QUOTE_BG },
+    border: {
+      left: { style: BorderStyle.SINGLE, size: 6, color: DOCX_THEME.QUOTE_BORDER, space: 8 },
+    },
+    spacing: { before: 120, after: 120, line: 360, lineRule: LineRuleType.AUTO },
+    indent: { left: convertInchesToTwip(0.3) },
+  });
+}
+
+function styledHrParagraph() {
+  return new Paragraph({
+    children: [],
+    border: { bottom: { style: BorderStyle.SINGLE, size: 1, color: DOCX_THEME.BORDER_COLOR } },
+    spacing: { before: 200, after: 200 },
+  });
+}
+
+function styledTableFromParsed(tokens, startIndex) {
+  const rows = [];
+  let currentRow = [];
+  let currentCell = null;
+  let isHeader = false;
+  let inHead = false;
+
+  let i = startIndex + 1;
+  for (; i < tokens.length; i += 1) {
+    const t = tokens[i];
+    if (t.type === 'table_close') break;
+    if (t.type === 'thead_open') { inHead = true; continue; }
+    if (t.type === 'thead_close') { inHead = false; continue; }
+    if (t.type === 'tbody_open' || t.type === 'tbody_close') continue;
+    if (t.type === 'tr_open') { currentRow = []; isHeader = inHead; continue; }
+    if (t.type === 'tr_close') { rows.push({ cells: currentRow, isHeader }); continue; }
+    if (t.type === 'th_open' || t.type === 'td_open') { currentCell = []; continue; }
+    if (t.type === 'th_close' || t.type === 'td_close') {
+      currentRow.push(currentCell || []);
+      currentCell = null;
+      continue;
+    }
+    if (t.type === 'inline' && currentCell !== null) {
+      currentCell.push(...inlineToDocxRuns(t));
+    }
+  }
+
+  if (rows.length === 0) return { table: null, nextIndex: i };
+
+  const tableRows = rows.map((row) => new TableRow({
+    children: row.cells.map((cellRuns) => {
+      const cellChildren = cellRuns.length > 0
+        ? row.isHeader
+          ? cellRuns.map((r) => {
+            const tn = r.root?.find((n) => n.rootKey === 'w:t');
+            const txt = typeof tn?.root?.[tn.root.length - 1] === 'string' ? tn.root[tn.root.length - 1] : '';
+            if (r instanceof ExternalHyperlink) return r;
+            return new TextRun({ text: txt, bold: true, color: DOCX_THEME.HEADER_TEXT, size: 20 });
+          })
+          : cellRuns
+        : [new TextRun(' ')];
+      return new TableCell({
+        children: [new Paragraph({
+          children: cellChildren,
+          alignment: AlignmentType.CENTER,
+        })],
+        shading: row.isHeader
+          ? { type: ShadingType.CLEAR, color: 'auto', fill: DOCX_THEME.HEADER_BG }
+          : undefined,
+        margins: { top: 40, bottom: 40, left: 80, right: 80 },
+      });
+    }),
+    tableHeader: row.isHeader,
+  }));
+
+  const table = new Table({
+    rows: tableRows,
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    layout: TableLayoutType.FIXED,
+    borders: DOCX_TABLE_BORDERS,
+  });
+
+  return { table, nextIndex: i };
+}
+
 export function markdownToDocx(markdown) {
   const tokens = markdownParser.parse(markdown, {});
-  const tocEntries = collectTocEntries(tokens);
-  const children = [...buildDocxTocParagraphs(tocEntries)];
+  const children = [];
   const listStack = [];
   let pendingBlock = null;
+  let inBlockquote = false;
+
+  const bulletNumbering = {
+    reference: 'agent-reader-bullets',
+    config: [{
+      reference: 'agent-reader-bullets',
+      levels: Array.from({ length: 9 }, (_, lvl) => ({
+        level: lvl,
+        format: LevelFormat.BULLET,
+        text: lvl === 0 ? '\u2022' : lvl === 1 ? '\u25E6' : '\u2013',
+        alignment: AlignmentType.LEFT,
+        style: { paragraph: { indent: { left: convertInchesToTwip(0.25 * (lvl + 1)), hanging: convertInchesToTwip(0.25) } } },
+      })),
+    }],
+  };
+
+  const orderedNumbering = {
+    reference: 'agent-reader-ordered',
+    config: [{
+      reference: 'agent-reader-ordered',
+      levels: Array.from({ length: 9 }, (_, lvl) => ({
+        level: lvl,
+        format: LevelFormat.DECIMAL,
+        text: `%${lvl + 1}.`,
+        alignment: AlignmentType.LEFT,
+        style: { paragraph: { indent: { left: convertInchesToTwip(0.25 * (lvl + 1)), hanging: convertInchesToTwip(0.25) } } },
+      })),
+    }],
+  };
 
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
@@ -420,97 +621,241 @@ export function markdownToDocx(markdown) {
       pendingBlock = { type: 'heading', level: Number(token.tag.slice(1)) || 1 };
       continue;
     }
-
     if (token.type === 'paragraph_open') {
       pendingBlock = { type: 'paragraph' };
       continue;
     }
-
+    if (token.type === 'blockquote_open') { inBlockquote = true; continue; }
+    if (token.type === 'blockquote_close') { inBlockquote = false; continue; }
     if (token.type === 'bullet_list_open') {
       listStack.push({ type: 'bullet', count: 0 });
       continue;
     }
-
     if (token.type === 'ordered_list_open') {
-      listStack.push({ type: 'ordered', count: Number(token.attrGet('start')) || 1 });
+      listStack.push({ type: 'ordered', count: Number(token.attrGet?.('start')) || 1 });
       continue;
     }
-
     if (token.type === 'bullet_list_close' || token.type === 'ordered_list_close') {
       listStack.pop();
       continue;
     }
-
     if (token.type === 'list_item_close') {
       const top = listStack[listStack.length - 1];
-      if (top?.type === 'ordered') {
-        top.count += 1;
-      }
+      if (top?.type === 'ordered') top.count += 1;
       continue;
     }
-
+    if (token.type === 'hr') {
+      children.push(styledHrParagraph());
+      continue;
+    }
     if (token.type === 'fence' || token.type === 'code_block') {
-      children.push(
-        new Paragraph({
-          children: [new TextRun({ text: token.content, font: 'Consolas' })],
-          shading: {
-            type: ShadingType.CLEAR,
-            color: 'auto',
-            fill: 'F4F4F5',
-          },
-        }),
-      );
+      children.push(...styledCodeBlock(token.content));
       continue;
     }
-
     if (token.type === 'table_open') {
-      const parsed = parseTable(tokens, i);
-      if (parsed.table) {
-        children.push(parsed.table);
-      }
+      const parsed = styledTableFromParsed(tokens, i);
+      if (parsed.table) children.push(parsed.table);
       i = parsed.nextIndex;
       continue;
     }
-
-    if (token.type !== 'inline') {
-      continue;
-    }
+    if (token.type !== 'inline') continue;
 
     const runs = inlineToDocxRuns(token);
-    if (runs.length === 0) {
-      continue;
-    }
+    if (runs.length === 0) continue;
 
     if (pendingBlock?.type === 'heading') {
-      children.push(
-        new Paragraph({
-          children: runs,
-          heading: headingLevelFromNumber(pendingBlock.level),
-        }),
-      );
+      children.push(styledHeadingParagraph(runs, pendingBlock.level));
       pendingBlock = null;
       continue;
     }
-
+    if (inBlockquote) {
+      children.push(styledBlockquote(runs));
+      pendingBlock = null;
+      continue;
+    }
     if (listStack.length > 0) {
       const top = listStack[listStack.length - 1];
-      const prefix = top.type === 'ordered' ? `${top.count}. ` : '• ';
+      const level = listStack.length - 1;
+      const numbering = top.type === 'ordered'
+        ? { reference: orderedNumbering.reference, level }
+        : { reference: bulletNumbering.reference, level };
       children.push(new Paragraph({
-        children: [new TextRun(prefix), ...runs],
+        children: runs,
+        numbering,
+        spacing: { after: 60, line: 360, lineRule: LineRuleType.AUTO },
       }));
       continue;
     }
 
-    children.push(new Paragraph({ children: runs }));
+    children.push(styledBodyParagraph(runs));
     pendingBlock = null;
   }
 
   return new Document({
-    sections: [
-      {
-        children,
-      },
-    ],
+    numbering: { config: [...bulletNumbering.config, ...orderedNumbering.config] },
+    sections: [{ children }],
+  });
+}
+
+function decodeHtmlEntities(text) {
+  return text
+    .replaceAll('&nbsp;', ' ')
+    .replaceAll('&amp;', '&')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'");
+}
+
+function stripTags(html) {
+  return decodeHtmlEntities(html.replace(/<[^>]+>/g, '').trim());
+}
+
+function htmlInlineRuns(html) {
+  const runs = [];
+  const parts = html.split(/(<\/?(?:strong|b|em|i|code)>)/gi);
+  let bold = false;
+  let italic = false;
+  let code = false;
+  for (const part of parts) {
+    const lower = part.toLowerCase();
+    if (lower === '<strong>' || lower === '<b>') { bold = true; continue; }
+    if (lower === '</strong>' || lower === '</b>') { bold = false; continue; }
+    if (lower === '<em>' || lower === '<i>') { italic = true; continue; }
+    if (lower === '</em>' || lower === '</i>') { italic = false; continue; }
+    if (lower === '<code>') { code = true; continue; }
+    if (lower === '</code>') { code = false; continue; }
+    const text = stripTags(part);
+    if (!text) continue;
+    const opts = { text };
+    if (bold) opts.bold = true;
+    if (italic) opts.italics = true;
+    if (code) {
+      opts.font = DOCX_THEME.CODE_FONT;
+      opts.shading = { type: ShadingType.CLEAR, color: 'auto', fill: DOCX_THEME.CODE_BG };
+    }
+    opts.color = DOCX_THEME.BODY_TEXT_COLOR;
+    opts.size = 22;
+    runs.push(new TextRun(opts));
+  }
+  return runs.length > 0 ? runs : [new TextRun({ text: stripTags(html) || ' ', color: DOCX_THEME.BODY_TEXT_COLOR, size: 22 })];
+}
+
+export function htmlToDocxChildren(html) {
+  const children = [];
+  const cleaned = html
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<aside[\s\S]*?<\/aside>/gi, '')
+    .replace(/<nav[\s\S]*?<\/nav>/gi, '')
+    .replace(/<header[^>]*class="doc-toolbar"[\s\S]*?<\/header>/gi, '')
+    .replace(/<div[^>]*id="sidebar"[\s\S]*?<\/div>/gi, '')
+    .replace(/<div[^>]*id="toc-container"[\s\S]*?<\/div>/gi, '')
+    .replace(/<div[^>]*class="sidebar[^"]*"[\s\S]*?<\/div>/gi, '');
+
+  const blocks = cleaned.match(/<(h[1-6]|pre|blockquote|table|ul|ol|li|p|hr)[^>]*>[\s\S]*?<\/\1>|<hr\s*\/?>/gi) || [];
+
+  if (blocks.length === 0) {
+    const text = stripTags(cleaned);
+    if (text) children.push(styledBodyParagraph([new TextRun({ text, color: DOCX_THEME.BODY_TEXT_COLOR, size: 22 })]));
+    return children;
+  }
+
+  for (const block of blocks) {
+    const headingMatch = block.match(/^<(h([1-6]))[^>]*>([\s\S]*?)<\/h\2>/i);
+    if (headingMatch) {
+      const level = Number(headingMatch[2]);
+      const text = stripTags(headingMatch[3]);
+      if (text) {
+        children.push(styledHeadingParagraph([new TextRun({ text })], level));
+      }
+      continue;
+    }
+
+    if (/^<hr/i.test(block)) {
+      children.push(styledHrParagraph());
+      continue;
+    }
+
+    const preMatch = block.match(/^<pre[^>]*>([\s\S]*?)<\/pre>/i);
+    if (preMatch) {
+      const codeContent = stripTags(preMatch[1]);
+      children.push(...styledCodeBlock(codeContent || ' '));
+      continue;
+    }
+
+    const bqMatch = block.match(/^<blockquote[^>]*>([\s\S]*?)<\/blockquote>/i);
+    if (bqMatch) {
+      const text = stripTags(bqMatch[1]);
+      if (text) {
+        children.push(styledBlockquote([new TextRun({ text })]));
+      }
+      continue;
+    }
+
+    const tableMatch = block.match(/^<table[^>]*>([\s\S]*?)<\/table>/i);
+    if (tableMatch) {
+      const tableChildren = parseHtmlTable(tableMatch[1]);
+      if (tableChildren) children.push(tableChildren);
+      continue;
+    }
+
+    if (/^<[uo]l/i.test(block)) {
+      const items = block.match(/<li[^>]*>([\s\S]*?)<\/li>/gi) || [];
+      const isOrdered = /^<ol/i.test(block);
+      items.forEach((item, idx) => {
+        const text = stripTags(item.replace(/<\/?li[^>]*>/gi, ''));
+        if (!text) return;
+        const prefix = isOrdered ? `${idx + 1}. ` : '\u2022 ';
+        children.push(new Paragraph({
+          children: [new TextRun({ text: `${prefix}${text}`, color: DOCX_THEME.BODY_TEXT_COLOR, size: 22 })],
+          spacing: { after: 60, line: 360, lineRule: LineRuleType.AUTO },
+          indent: { left: convertInchesToTwip(0.25) },
+        }));
+      });
+      continue;
+    }
+
+    if (/^<p/i.test(block)) {
+      const inner = block.replace(/^<p[^>]*>/i, '').replace(/<\/p>$/i, '');
+      const runs = htmlInlineRuns(inner);
+      children.push(styledBodyParagraph(runs));
+      continue;
+    }
+  }
+
+  return children;
+}
+
+function parseHtmlTable(tableInner) {
+  const rowMatches = tableInner.match(/<tr[^>]*>([\s\S]*?)<\/tr>/gi) || [];
+  if (rowMatches.length === 0) return null;
+
+  const tableRows = rowMatches.map((rowHtml) => {
+    const isHeader = /<th[\s>]/i.test(rowHtml);
+    const cellMatches = rowHtml.match(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi) || [];
+    const cells = cellMatches.map((cellHtml) => {
+      const text = stripTags(cellHtml.replace(/<\/?t[hd][^>]*>/gi, ''));
+      const cellRuns = isHeader
+        ? [new TextRun({ text: text || ' ', bold: true, color: DOCX_THEME.HEADER_TEXT, size: 20 })]
+        : [new TextRun({ text: text || ' ', color: DOCX_THEME.BODY_TEXT_COLOR, size: 20 })];
+      return new TableCell({
+        children: [new Paragraph({
+          children: cellRuns,
+          alignment: AlignmentType.CENTER,
+        })],
+        shading: isHeader ? { type: ShadingType.CLEAR, color: 'auto', fill: DOCX_THEME.HEADER_BG } : undefined,
+        margins: { top: 40, bottom: 40, left: 80, right: 80 },
+      });
+    });
+    return new TableRow({ children: cells, tableHeader: isHeader });
+  });
+
+  return new Table({
+    rows: tableRows,
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    layout: TableLayoutType.FIXED,
+    borders: DOCX_TABLE_BORDERS,
   });
 }
 
@@ -924,31 +1269,32 @@ export async function exportDOCXFromHTML(htmlString, options = {}) {
 
   // Strip UI elements (sidebar, toolbar) — only keep .markdown-body content
   // This prevents navigation/TOC UI from leaking into the Word document
-  const bodyMatch = fullHtml.match(/<div[^>]*class="markdown-body"[^>]*>([\s\S]*?)<\/div>\s*<\/div>\s*(?:<script|$)/i);
-  if (bodyMatch) {
-    fullHtml = bodyMatch[1];
-  } else {
-    // Try a simpler match: extract content between markdown-body div
-    const startIdx = fullHtml.indexOf('class="markdown-body"');
-    if (startIdx !== -1) {
-      const tagEnd = fullHtml.indexOf('>', startIdx);
-      if (tagEnd !== -1) {
-        // Find the content after the opening tag, strip scripts/style at the end
-        let content = fullHtml.substring(tagEnd + 1);
-        // Remove trailing scripts and closing divs
-        content = content.replace(/<script[\s\S]*$/i, '');
-        // Remove sidebar and toolbar remnants
-        content = content.replace(/<div[^>]*id="sidebar"[\s\S]*?<\/div>\s*<\/div>/gi, '');
-        content = content.replace(/<div[^>]*class="doc-toolbar"[\s\S]*?<\/div>\s*<\/div>/gi, '');
-        fullHtml = content;
+  const mbStart = fullHtml.indexOf('class="markdown-body"');
+  if (mbStart !== -1) {
+    const tagEnd = fullHtml.indexOf('>', mbStart);
+    if (tagEnd !== -1) {
+      let content = fullHtml.substring(tagEnd + 1);
+      // Cut at closing </article> or </main> — whichever comes first after content
+      const articleClose = content.indexOf('</article>');
+      const mainClose = content.indexOf('</main>');
+      const cutAt = articleClose !== -1 ? articleClose
+        : mainClose !== -1 ? mainClose
+          : -1;
+      if (cutAt !== -1) {
+        content = content.substring(0, cutAt);
       }
+      // Remove any trailing scripts
+      content = content.replace(/<script[\s\S]*$/i, '');
+      fullHtml = content;
     }
   }
 
-  // Also strip any remaining UI elements by tag/class
+  // Strip any remaining UI elements
+  fullHtml = fullHtml.replace(/<aside[\s\S]*?<\/aside>/gi, '');
   fullHtml = fullHtml.replace(/<nav[\s\S]*?<\/nav>/gi, '');
   fullHtml = fullHtml.replace(/<div[^>]*id="sidebar"[\s\S]*?<\/div>/gi, '');
-  fullHtml = fullHtml.replace(/<div[^>]*class="doc-toolbar"[\s\S]*?<\/div>/gi, '');
+  fullHtml = fullHtml.replace(/<header[^>]*class="doc-toolbar"[\s\S]*?<\/header>/gi, '');
+  fullHtml = fullHtml.replace(/<div[^>]*class="doc-toolbar"[\s\S]*?<\/div>\s*<\/div>/gi, '');
 
   const pandoc = await checkPandoc();
   if (pandoc.available) {
@@ -978,23 +1324,33 @@ export async function exportDOCXFromHTML(htmlString, options = {}) {
   } else {
     warnings.push(...createPandocFallbackWarnings());
 
-    const plainText = String(htmlString || '')
-      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
-      .replaceAll('&nbsp;', ' ')
-      .replaceAll('&amp;', '&')
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>')
-      .replace(/\s+/g, ' ')
-      .trim();
-
+    const docChildren = htmlToDocxChildren(fullHtml || '');
     const document = new Document({
-      sections: [
-        {
-          children: [paragraphFromText(plainText || ' ')],
-        },
-      ],
+      numbering: {
+        config: [
+          {
+            reference: 'agent-reader-bullets',
+            levels: Array.from({ length: 9 }, (_, lvl) => ({
+              level: lvl,
+              format: LevelFormat.BULLET,
+              text: lvl === 0 ? '\u2022' : lvl === 1 ? '\u25E6' : '\u2013',
+              alignment: AlignmentType.LEFT,
+              style: { paragraph: { indent: { left: convertInchesToTwip(0.25 * (lvl + 1)), hanging: convertInchesToTwip(0.25) } } },
+            })),
+          },
+          {
+            reference: 'agent-reader-ordered',
+            levels: Array.from({ length: 9 }, (_, lvl) => ({
+              level: lvl,
+              format: LevelFormat.DECIMAL,
+              text: `%${lvl + 1}.`,
+              alignment: AlignmentType.LEFT,
+              style: { paragraph: { indent: { left: convertInchesToTwip(0.25 * (lvl + 1)), hanging: convertInchesToTwip(0.25) } } },
+            })),
+          },
+        ],
+      },
+      sections: [{ children: docChildren.length > 0 ? docChildren : [paragraphFromText(' ')] }],
     });
     const buffer = await Packer.toBuffer(document);
     await fs.writeFile(docxPath, buffer);

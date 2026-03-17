@@ -140,8 +140,11 @@ function normalizeFormat(format) {
 }
 
 function parseCliPreExportOption(value) {
-  if (!value) {
+  if (value === 'none' || value === 'false') {
     return [];
+  }
+  if (!value) {
+    return ['pdf', 'docx'];
   }
   return normalizePreExportFormats(String(value).split(','));
 }

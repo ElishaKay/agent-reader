@@ -136,7 +136,7 @@ def style_table(table):
                         run.font.size = Pt(10.5)
             else:
                 for p in cell.paragraphs:
-                    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
                     for run in p.runs:
                         run.font.size = Pt(10.5)
 
@@ -239,6 +239,34 @@ def style_body_paragraph(paragraph):
             run.font.color.rgb = BODY_TEXT_COLOR
 
 
+CODE_BG = 'F4F4F5'       # light gray background for code blocks
+CODE_FONT_NAME = 'Consolas'
+CODE_FONT_SIZE = Pt(10)
+
+
+def style_code_block(paragraph):
+    """Style code block paragraphs: gray background, monospace font, compact spacing."""
+    pPr = paragraph._p.get_or_add_pPr()
+
+    # Gray background shading
+    old_shd = pPr.find(qn('w:shd'))
+    if old_shd is not None:
+        pPr.remove(old_shd)
+    pPr.append(parse_xml(f'<w:shd {nsdecls("w")} w:fill="{CODE_BG}" w:val="clear"/>'))
+
+    # Compact line spacing
+    old_spacing = pPr.find(qn('w:spacing'))
+    if old_spacing is not None:
+        pPr.remove(old_spacing)
+    pPr.append(parse_xml(
+        f'<w:spacing {nsdecls("w")} w:line="260" w:lineRule="auto" w:before="0" w:after="0"/>'
+    ))
+
+    for run in paragraph.runs:
+        run.font.name = CODE_FONT_NAME
+        run.font.size = CODE_FONT_SIZE
+
+
 def process(input_path, output_path=None):
     if output_path is None:
         output_path = input_path
@@ -257,6 +285,8 @@ def process(input_path, output_path=None):
             style_blockquote(paragraph)
         elif style and style.style_id in ('BodyText', 'Normal', 'FirstParagraph', 'Compact'):
             style_body_paragraph(paragraph)
+        elif style and style.style_id == 'SourceCode':
+            style_code_block(paragraph)
 
     doc.save(output_path)
 

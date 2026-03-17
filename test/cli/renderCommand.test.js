@@ -136,13 +136,18 @@ describe('renderCommand pre-export', () => {
     })).rejects.toThrow('unsupported pre-export format: invalid');
   });
 
-  it('does not pre-generate files when --pre-export is omitted', async () => {
+  it('pre-generates pdf+docx by default when --pre-export is omitted', async () => {
     const sourceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'render-cli-src-'));
     const outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'render-cli-out-'));
     const sourcePath = path.join(sourceDir, 'report.md');
     await fs.writeFile(sourcePath, '# Hello', 'utf8');
 
     mockedOutput.createOutputDir.mockResolvedValue(outDir);
+    mockedPreExport.preExportFiles.mockResolvedValue({
+      manifest: { name: 'report', pdf: './report.pdf', docx: './report.docx' },
+      warnings: [],
+      exportFiles: { pdf: path.join(outDir, 'report.pdf'), docx: path.join(outDir, 'report.docx') },
+    });
 
     const payload = await renderCommand(sourcePath, {
       open: false,
@@ -150,7 +155,10 @@ describe('renderCommand pre-export', () => {
       fetchRemote: false,
     });
 
-    expect(mockedPreExport.preExportFiles).not.toHaveBeenCalled();
-    expect(payload.export_files).toEqual({});
+    expect(mockedPreExport.preExportFiles).toHaveBeenCalled();
+    expect(payload.export_files).toEqual({
+      pdf: path.join(outDir, 'report.pdf'),
+      docx: path.join(outDir, 'report.docx'),
+    });
   });
 });

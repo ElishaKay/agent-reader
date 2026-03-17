@@ -320,7 +320,7 @@ body {
     border-bottom: 1px solid var(--border-color) !important;
     border-right: 1px solid var(--border-color) !important;
     font-size: 0.95em;
-    text-align: left;
+    text-align: center;
     word-break: normal;
     white-space: normal;
     color: var(--text-main) !important;

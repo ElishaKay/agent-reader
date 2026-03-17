@@ -273,7 +273,7 @@ body {
     border-bottom: 1px solid var(--border-color);
     border-right: 1px solid var(--border-color);
     font-size: 0.95em;
-    text-align: left;
+    text-align: center;
     word-break: normal;
     white-space: normal;
 }

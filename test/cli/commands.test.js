@@ -21,6 +21,8 @@ describe('CLI commands', () => {
       '--json',
       '--out-dir',
       outDir,
+      '--pre-export',
+      'none',
     ], {
       input: '# Hello',
       reject: false,

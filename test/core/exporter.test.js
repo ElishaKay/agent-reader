@@ -10,7 +10,9 @@ import {
   exportPDF,
   getPandocInstallHint,
   getSandboxArgs,
+  htmlToDocxChildren,
   inlineToDocxRuns,
+  markdownToDocx,
   resolveSandboxMode,
 } from '../../src/core/exporter.js';
 
@@ -280,5 +282,96 @@ describe('exportPDF landscape stability', () => {
     expect(mocked.evaluateCalls.length).toBeGreaterThanOrEqual(1);
     expect(mocked.evaluateCalls.join('\n')).not.toContain('toDataURL');
     expect(mocked.evaluateCalls.join('\n')).not.toContain('createElement(\'canvas\')');
+  });
+});
+
+describe('markdownToDocx styled output', () => {
+  it('produces a Document', () => {
+    const doc = markdownToDocx('# Hello\n\nWorld');
+    expect(doc).toBeDefined();
+  });
+
+  it('handles headings', () => {
+    const doc = markdownToDocx('# Title\n## Subtitle');
+    expect(doc).toBeDefined();
+  });
+
+  it('handles code blocks', () => {
+    const doc = markdownToDocx('```\nconst x = 1;\n```');
+    expect(doc).toBeDefined();
+  });
+
+  it('handles blockquotes', () => {
+    const doc = markdownToDocx('> This is a quote');
+    expect(doc).toBeDefined();
+  });
+
+  it('handles horizontal rules', () => {
+    const doc = markdownToDocx('---');
+    expect(doc).toBeDefined();
+  });
+
+  it('handles bullet lists with numbering', () => {
+    const doc = markdownToDocx('- item 1\n- item 2');
+    expect(doc).toBeDefined();
+    expect(doc.numbering).toBeDefined();
+  });
+
+  it('handles ordered lists with numbering', () => {
+    const doc = markdownToDocx('1. first\n2. second');
+    expect(doc).toBeDefined();
+    expect(doc.numbering).toBeDefined();
+  });
+
+  it('handles tables', () => {
+    const doc = markdownToDocx('| A | B |\n|---|---|\n| 1 | 2 |');
+    expect(doc).toBeDefined();
+  });
+});
+
+describe('htmlToDocxChildren', () => {
+  it('parses headings from HTML', () => {
+    const children = htmlToDocxChildren('<h1>Title</h1><h2>Sub</h2>');
+    expect(children.length).toBe(2);
+  });
+
+  it('parses paragraphs', () => {
+    const children = htmlToDocxChildren('<p>Hello world</p>');
+    expect(children.length).toBe(1);
+  });
+
+  it('parses tables', () => {
+    const children = htmlToDocxChildren('<table><tr><th>A</th></tr><tr><td>1</td></tr></table>');
+    expect(children.length).toBe(1);
+  });
+
+  it('parses blockquotes', () => {
+    const children = htmlToDocxChildren('<blockquote>Quote text</blockquote>');
+    expect(children.length).toBe(1);
+  });
+
+  it('parses code blocks', () => {
+    const children = htmlToDocxChildren('<pre><code>const x = 1;</code></pre>');
+    expect(children.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('parses lists', () => {
+    const children = htmlToDocxChildren('<ul><li>A</li><li>B</li></ul>');
+    expect(children.length).toBe(2);
+  });
+
+  it('parses hr', () => {
+    const children = htmlToDocxChildren('<hr/>');
+    expect(children.length).toBe(1);
+  });
+
+  it('handles empty/script-only HTML', () => {
+    const children = htmlToDocxChildren('<script>alert(1)</script>');
+    expect(children.length).toBe(0);
+  });
+
+  it('handles inline styles in paragraphs', () => {
+    const children = htmlToDocxChildren('<p><strong>bold</strong> and <em>italic</em></p>');
+    expect(children.length).toBe(1);
   });
 });

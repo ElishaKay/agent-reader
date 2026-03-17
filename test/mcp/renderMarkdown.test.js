@@ -70,13 +70,13 @@ describe('handleRenderMarkdown', () => {
     });
   });
 
-  it('defaults to pre-generating PDF for file outputs', async () => {
+  it('defaults to pre-generating PDF+DOCX for file outputs', async () => {
     const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), 'mcp-render-'));
     mockedOutput.createOutputDir.mockResolvedValue(outputDir);
     mockedPreExport.preExportFiles.mockResolvedValue({
-      manifest: { name: 'rendered', pdf: './rendered.pdf' },
+      manifest: { name: 'rendered', pdf: './rendered.pdf', docx: './rendered.docx' },
       warnings: [],
-      exportFiles: { pdf: path.join(outputDir, 'rendered.pdf') },
+      exportFiles: { pdf: path.join(outputDir, 'rendered.pdf'), docx: path.join(outputDir, 'rendered.docx') },
     });
 
     const result = await handleRenderMarkdown({ content: '# Hello' });
@@ -87,11 +87,15 @@ describe('handleRenderMarkdown', () => {
       path.join(outputDir, 'rendered.html'),
       BASE_HTML,
       outputDir,
-      ['pdf'],
-      expect.objectContaining({ sandbox: 'auto' }),
+      ['pdf', 'docx'],
+      { sandbox: 'auto' },
     );
-    expect(payload.export_files).toEqual({ pdf: path.join(outputDir, 'rendered.pdf') });
+    expect(payload.export_files).toEqual({
+      pdf: path.join(outputDir, 'rendered.pdf'),
+      docx: path.join(outputDir, 'rendered.docx'),
+    });
     expect(finalHtml).toContain('"pdf":"./rendered.pdf"');
+    expect(finalHtml).toContain('"docx":"./rendered.docx"');
   });
 
   it('supports explicit pdf+docx pre-export', async () => {

@@ -85,14 +85,14 @@ function resolveRenderPreExport(preExport, wantsContent) {
   }
 
   return {
-    formats: wantsContent ? [] : ['pdf'],
+    formats: wantsContent ? [] : ['pdf', 'docx'],
     explicit: false,
   };
 }
 
 const server = new McpServer({
   name: 'agent-reader',
-  version: '1.3.1',
+  version: '1.3.2',
 });
 
 export async function handleRenderMarkdown({ content, source_path, theme, pre_export, return_content }) {
