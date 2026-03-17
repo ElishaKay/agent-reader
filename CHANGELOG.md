@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.5 - 2026-03-17
+
+- Fixed file:// download CORS error — use XMLHttpRequest (looser CORS than fetch) with blob URL fallback.
+
 ## 1.3.4 - 2026-03-17
 
 - Fixed file:// Word/PDF download not triggering in Chrome — use blob URL instead of download attribute.

@@ -207,25 +207,32 @@
                 const icon = button.querySelector('svg')?.outerHTML || '';
                 link.innerHTML = `${icon}<span>${label}</span>`;
 
-                // file:// protocol: download attribute doesn't work in Chrome,
-                // so fetch as blob and trigger download via blob URL
-                link.addEventListener('click', async (e) => {
+                link.addEventListener('click', (e) => {
                     e.preventDefault();
-                    try {
-                        const response = await fetch(href);
-                        const blob = await response.blob();
-                        const url = window.URL.createObjectURL(blob);
-                        const anchor = document.createElement('a');
-                        anchor.href = url;
-                        anchor.download = downloadName;
-                        document.body.appendChild(anchor);
-                        anchor.click();
-                        document.body.removeChild(anchor);
-                        window.URL.revokeObjectURL(url);
-                    } catch (err) {
-                        // Fallback: just open the file directly
-                        window.open(href, '_blank');
-                    }
+                    // For file:// protocol, Chrome blocks fetch() and <a download>
+                    // due to CORS. Use XMLHttpRequest which has looser restrictions
+                    // under file://, falling back to window.open for binary files.
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('GET', href, true);
+                    xhr.responseType = 'blob';
+                    xhr.onload = () => {
+                        if (xhr.status === 0 || xhr.status === 200) {
+                            const url = window.URL.createObjectURL(xhr.response);
+                            const anchor = document.createElement('a');
+                            anchor.href = url;
+                            anchor.download = downloadName;
+                            document.body.appendChild(anchor);
+                            anchor.click();
+                            document.body.removeChild(anchor);
+                            window.URL.revokeObjectURL(url);
+                        } else {
+                            window.open(href);
+                        }
+                    };
+                    xhr.onerror = () => {
+                        window.open(href);
+                    };
+                    xhr.send();
                 });
 
                 button.replaceWith(link);

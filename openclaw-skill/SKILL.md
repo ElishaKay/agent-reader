@@ -3,7 +3,7 @@ name: agent-reader
 description: "Document beautifier for AI Agents. Converts Markdown to styled webpages, Word, PDF, and image slideshows — the 'last mile' rendering engine for AI output. 专为 AI Agent 设计的文档美化引擎，一键把 Markdown 变成漂亮网页、Word、PDF 和幻灯片。"
 metadata:
   author: ebbfijsf
-  version: "1.3.4"
+  version: "1.3.5"
   tags: [mcp, markdown, pdf, docx, slideshow, document-converter]
 ---
 
