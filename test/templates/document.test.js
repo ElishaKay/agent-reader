@@ -218,7 +218,7 @@ beforeAll(async () => {
 });
 
 describe('document template export behavior', () => {
-  it('turns file:// pdf action into a local download link when manifest is present', () => {
+  it('turns file:// pdf action into a clickable link when manifest is present', () => {
     const harness = createHarness({
       protocol: 'file:',
       manifest: { name: 'rendered', pdf: './rendered.pdf' },
@@ -226,8 +226,7 @@ describe('document template export behavior', () => {
 
     const pdfLink = harness.document.getElementById('btn-export-pdf');
     expect(pdfLink.tagName).toBe('A');
-    expect(pdfLink.href).toBe('./rendered.pdf');
-    expect(pdfLink.download).toBe('rendered.pdf');
+    expect(pdfLink.innerHTML).toContain('打开/下载 PDF');
   });
 
   it('falls back to window.print for file:// pdf when manifest is empty', async () => {

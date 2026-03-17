@@ -203,11 +203,31 @@
                 const link = document.createElement('a');
                 link.id = button.id;
                 link.className = button.className;
-                link.href = href;
-                link.download = downloadName;
                 link.rel = 'noopener';
                 const icon = button.querySelector('svg')?.outerHTML || '';
                 link.innerHTML = `${icon}<span>${label}</span>`;
+
+                // file:// protocol: download attribute doesn't work in Chrome,
+                // so fetch as blob and trigger download via blob URL
+                link.addEventListener('click', async (e) => {
+                    e.preventDefault();
+                    try {
+                        const response = await fetch(href);
+                        const blob = await response.blob();
+                        const url = window.URL.createObjectURL(blob);
+                        const anchor = document.createElement('a');
+                        anchor.href = url;
+                        anchor.download = downloadName;
+                        document.body.appendChild(anchor);
+                        anchor.click();
+                        document.body.removeChild(anchor);
+                        window.URL.revokeObjectURL(url);
+                    } catch (err) {
+                        // Fallback: just open the file directly
+                        window.open(href, '_blank');
+                    }
+                });
+
                 button.replaceWith(link);
                 return link;
             };

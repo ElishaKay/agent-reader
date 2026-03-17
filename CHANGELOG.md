@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.4 - 2026-03-17
+
+- Fixed file:// Word/PDF download not triggering in Chrome — use blob URL instead of download attribute.
+
 ## 1.3.3 - 2026-03-17
 
 - Fixed ClawHub display name (again) — must pass --name explicitly.
