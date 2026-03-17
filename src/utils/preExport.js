@@ -1,3 +1,4 @@
+import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { exportDOCXFromHTML, exportPDF } from '../core/exporter.js';
 
@@ -80,6 +81,13 @@ export async function preExportFiles(htmlPath, html, outputDir, formats, options
     }
     if (exportFiles.docx) {
       manifest.docx = `./${path.basename(exportFiles.docx)}`;
+      // Embed docx as base64 so file:// downloads work without external files
+      try {
+        const docxBuf = await fs.readFile(exportFiles.docx);
+        manifest.docxBase64 = docxBuf.toString('base64');
+      } catch (_) {
+        // If read fails, fall back to file path only
+      }
     }
   }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.6 - 2026-03-17
+
+- Embed DOCX as base64 in HTML — file:// download works without external files, no CORS issues.
+
 ## 1.3.5 - 2026-03-17
 
 - Fixed file:// download CORS error — use XMLHttpRequest (looser CORS than fetch) with blob URL fallback.

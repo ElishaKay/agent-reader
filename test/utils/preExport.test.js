@@ -36,11 +36,12 @@ describe('preExportFiles', () => {
 
     const result = await preExportFiles(htmlPath, '<html></html>', outDir, ['pdf', 'docx']);
 
-    expect(result.manifest).toEqual({
+    expect(result.manifest).toMatchObject({
       name: 'rendered',
       pdf: './rendered.pdf',
       docx: './rendered.docx',
     });
+    expect(result.manifest.docxBase64).toBeTruthy();
     expect(result.exportFiles.pdf).toBe(path.join(outDir, 'rendered.pdf'));
     expect(result.exportFiles.docx).toBe(path.join(outDir, 'rendered.docx'));
   });
@@ -52,10 +53,11 @@ describe('preExportFiles', () => {
 
     const result = await preExportFiles(htmlPath, '<html></html>', outDir, ['pdf', 'docx']);
 
-    expect(result.manifest).toEqual({
+    expect(result.manifest).toMatchObject({
       name: 'report',
       docx: './report.docx',
     });
+    expect(result.manifest.docxBase64).toBeTruthy();
     expect(result.warnings).toContain('pre_export_pdf_failed:no browser');
     expect(result.exportFiles.docx).toBe(path.join(outDir, 'report.docx'));
   });

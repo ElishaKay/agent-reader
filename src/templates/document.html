@@ -199,7 +199,24 @@
                 element.innerHTML = `${icon}<span>${label}</span>`;
             };
 
-            const replaceButtonWithLink = (button, href, downloadName, label) => {
+            const downloadFromBase64 = (base64, mimeType, downloadName) => {
+                const byteChars = atob(base64);
+                const byteArray = new Uint8Array(byteChars.length);
+                for (let i = 0; i < byteChars.length; i++) {
+                    byteArray[i] = byteChars.charCodeAt(i);
+                }
+                const blob = new Blob([byteArray], { type: mimeType });
+                const url = window.URL.createObjectURL(blob);
+                const anchor = document.createElement('a');
+                anchor.href = url;
+                anchor.download = downloadName;
+                document.body.appendChild(anchor);
+                anchor.click();
+                document.body.removeChild(anchor);
+                window.URL.revokeObjectURL(url);
+            };
+
+            const replaceButtonWithLink = (button, href, downloadName, label, base64Data, mimeType) => {
                 const link = document.createElement('a');
                 link.id = button.id;
                 link.className = button.className;
@@ -209,9 +226,12 @@
 
                 link.addEventListener('click', (e) => {
                     e.preventDefault();
-                    // For file:// protocol, Chrome blocks fetch() and <a download>
-                    // due to CORS. Use XMLHttpRequest which has looser restrictions
-                    // under file://, falling back to window.open for binary files.
+                    // Prefer embedded base64 data (works under file:// without CORS)
+                    if (base64Data) {
+                        downloadFromBase64(base64Data, mimeType, downloadName);
+                        return;
+                    }
+                    // Fallback: try XHR for file:// or direct link
                     const xhr = new XMLHttpRequest();
                     xhr.open('GET', href, true);
                     xhr.responseType = 'blob';
@@ -229,9 +249,7 @@
                             window.open(href);
                         }
                     };
-                    xhr.onerror = () => {
-                        window.open(href);
-                    };
+                    xhr.onerror = () => { window.open(href); };
                     xhr.send();
                 });
 
@@ -282,7 +300,7 @@
             }
 
             if (typeof exportManifest.pdf === 'string' && exportManifest.pdf) {
-                replaceButtonWithLink(btnExportPdf, exportManifest.pdf, `${getManifestName()}.pdf`, '打开/下载 PDF');
+                replaceButtonWithLink(btnExportPdf, exportManifest.pdf, `${getManifestName()}.pdf`, '打开/下载 PDF', null, null);
             } else {
                 setActionLabel(btnExportPdf, '打印为 PDF');
                 btnExportPdf.addEventListener('click', () => {
@@ -291,7 +309,14 @@
             }
 
             if (typeof exportManifest.docx === 'string' && exportManifest.docx) {
-                replaceButtonWithLink(btnExportWord, exportManifest.docx, `${getManifestName()}.docx`, '打开/下载 Word');
+                replaceButtonWithLink(
+                    btnExportWord,
+                    exportManifest.docx,
+                    `${getManifestName()}.docx`,
+                    '打开/下载 Word',
+                    exportManifest.docxBase64 || null,
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                );
             } else {
                 btnExportWord.addEventListener('click', () => {
                     showExportFeedback('Word 文件未预生成。请在对话中让 AI 直接导出 Word，或运行 "agent-reader export --format docx"。');
