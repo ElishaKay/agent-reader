@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3 - 2026-03-17
+
+- Fixed ClawHub display name (again) — must pass --name explicitly.
+
 ## 1.3.2 - 2026-03-17
 
 - Dramatically improved Word export quality without Pandoc: styled headings, tables with purple headers and borders, blockquotes with left border, code blocks with background, proper list numbering.
