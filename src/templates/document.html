@@ -299,8 +299,8 @@
                 return;
             }
 
-            if (typeof exportManifest.pdf === 'string' && exportManifest.pdf) {
-                replaceButtonWithLink(btnExportPdf, exportManifest.pdf, `${getManifestName()}.pdf`, '打开/下载 PDF', null, null);
+            if (typeof exportManifest.pdf === 'string' && exportManifest.pdf && exportManifest.pdfBase64) {
+                replaceButtonWithLink(btnExportPdf, exportManifest.pdf, `${getManifestName()}.pdf`, '打开/下载 PDF', exportManifest.pdfBase64, 'application/pdf');
             } else {
                 setActionLabel(btnExportPdf, '打印为 PDF');
                 btnExportPdf.addEventListener('click', () => {

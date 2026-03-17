@@ -218,15 +218,15 @@ beforeAll(async () => {
 });
 
 describe('document template export behavior', () => {
-  it('turns file:// pdf action into a clickable link when manifest is present', () => {
+  it('falls back to window.print for file:// pdf when manifest has path but no base64', () => {
     const harness = createHarness({
       protocol: 'file:',
       manifest: { name: 'rendered', pdf: './rendered.pdf' },
     });
 
-    const pdfLink = harness.document.getElementById('btn-export-pdf');
-    expect(pdfLink.tagName).toBe('A');
-    expect(pdfLink.innerHTML).toContain('打开/下载 PDF');
+    const pdfButton = harness.document.getElementById('btn-export-pdf');
+    expect(pdfButton.tagName).toBe('BUTTON');
+    expect(pdfButton.innerHTML).toContain('打印为 PDF');
   });
 
   it('falls back to window.print for file:// pdf when manifest is empty', async () => {

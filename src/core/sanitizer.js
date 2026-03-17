@@ -28,6 +28,7 @@ const ALLOWED_TAGS = [
   'em',
   'strong',
   'del',
+  's',
   'hr',
   'br',
   'sup',

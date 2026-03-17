@@ -1,6 +1,6 @@
 {
   "name": "agent-reader",
-  "version": "1.3.6",
+  "version": "1.3.7",
   "description": "AI Agent 的文档美化引擎 — 一键把 Markdown 变成漂亮网页、Word、PDF 和幻灯片",
   "main": "index.js",
   "directories": {

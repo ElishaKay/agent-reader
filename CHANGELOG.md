@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.7 - 2026-03-17
+
+- Fixed file:// PDF button — falls back to window.print() when PDF file is not co-located with HTML.
+- Fixed strikethrough (`~~text~~`) not rendering — added `<s>` tag to sanitizer allowlist.
+
 ## 1.3.6 - 2026-03-17
 
 - Embed DOCX as base64 in HTML — file:// download works without external files, no CORS issues.
