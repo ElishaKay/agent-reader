@@ -263,3 +263,8 @@ winget install pandoc      # Windows
 PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true npm install -g agent-reader
 PUPPETEER_EXECUTABLE_PATH=/path/to/chrome agent-reader export report.md --format pdf
 ```
+
+## Hosted deployment
+
+A hosted deployment is available on [Fronteir AI](https://fronteir.ai/mcp/ebbfijsf-agent-reader).
+
